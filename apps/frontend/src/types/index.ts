@@ -2,6 +2,15 @@ export type AudioFile = {
   id: string;
   storageUrl: string | null;
   normalizedStorageUrl?: string | null;
+  updatedAt?: string;
+};
+
+export type DjTrackAnalysis = {
+  audioFileId: string;
+  audioRevision: string;
+  bpm: number | null;
+  musicalKey: string | null;
+  offset: number;
 };
 
 export type Track = {
@@ -100,6 +109,8 @@ export type HomeRelease = ReleaseCoverVariants & {
     id: string;
     title: string;
     audioUrl: string;
+    audioFileId?: string;
+    audioRevision?: string;
     artists?: string[];
     bpm?: number | null;
     key?: string | null;

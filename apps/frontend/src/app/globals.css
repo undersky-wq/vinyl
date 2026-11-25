@@ -14,6 +14,8 @@
   --accent-soft: rgba(255, 255, 255, 0.08);
   --accent-stroke: rgba(255, 255, 255, 0.14);
   --player-accent: #b65cff;
+  --player-volume-track-size: 4px;
+  --player-volume-thumb-size: 16px;
   --player-accent-strong: #b65cff;
   --player-accent-soft: rgba(182, 92, 255, 0.2);
   --green: #d6d6d6;
@@ -2789,7 +2791,7 @@ textarea {
 
 .volume-rail::before {
   content: "";
-  width: 4px;
+  width: var(--player-volume-track-size);
   height: 100%;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.16);
@@ -2798,7 +2800,7 @@ textarea {
 .volume-rail > span {
   position: absolute;
   bottom: 0;
-  width: 4px;
+  width: var(--player-volume-track-size);
   border-radius: 999px;
   background: var(--player-accent);
 }
@@ -2806,8 +2808,8 @@ textarea {
 .volume-thumb {
   position: absolute;
   left: 50%;
-  width: 16px;
-  height: 16px;
+  width: var(--player-volume-thumb-size);
+  height: var(--player-volume-thumb-size);
   border-radius: 999px;
   background: var(--player-accent);
   box-shadow: 0 0 0 4px rgba(182, 92, 255, 0.22);

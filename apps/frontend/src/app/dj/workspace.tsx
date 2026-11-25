@@ -1,0 +1,194 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import { usePaperSearch } from '../../components/paper-section-shell';
+import { PlaylistTrackSort } from '../../components/playlist-track-sort';
+import { CollectionNavigator } from '../../components/collection-navigator';
+import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
+import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
+import type { SiteLang } from '../../lib/language';
+import { usePlaylists } from '../../providers/playlists-provider';
+import '../../components/harmonic-key.css';
+import './workspace.css';
+
+type DjController = {
+  dispose: () => void;
+  setLanguage: (lang: SiteLang) => void;
+  search: (value: string) => void;
+  filterStyles: (values: string[]) => void;
+  setTrackFilter: (sort: TrackSort, keys: number[]) => void;
+};
+type LibraryNavigation = {
+  tracks: { id: string; artist: string; title: string; cover: string }[];
+  positions: number[];
+};
+
+function readStyles() {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  return [...new Set((hash.get('styles') ?? '').split(',').filter(Boolean))].slice(0, MAX_SELECTED_STYLES);
+}
+
+export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
+  lang: SiteLang; playlist?: string; styles: [string, number][]; releaseCount: number;
+}) {
+  const host = useRef<HTMLDivElement>(null);
+  const libraryHost = useRef<HTMLDivElement>(null);
+  const controller = useRef<DjController | null>(null);
+  const search = usePaperSearch();
+  const playlists = usePlaylists();
+  const currentPlaylists = useRef(playlists);
+  const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
+  const [sort, setSort] = useState<TrackSort>(null);
+  const [keys, setKeys] = useState<number[]>([]);
+  const [keyValues, setKeyValues] = useState<(string | null | undefined)[]>([]);
+  const [navigation, setNavigation] = useState<LibraryNavigation>({ tracks: [], positions: [] });
+  const [uiLang, setUiLang] = useState(lang);
+  const currentFilter = useRef({ sort, keys });
+  const current = useRef({ lang, search });
+  useEffect(() => { currentPlaylists.current = playlists; }, [playlists]);
+  useEffect(() => {
+    current.current = { lang: uiLang, search };
+    controller.current?.setLanguage(uiLang);
+    controller.current?.search(search);
+  }, [uiLang, search]);
+  useEffect(() => { setUiLang(lang); }, [lang]);
+
+  useEffect(() => {
+    currentFilter.current = { sort, keys };
+    controller.current?.setTrackFilter(sort, keys);
+  }, [sort, keys]);
+
+  useEffect(() => {
+    const update = () => {
+      const selection = readStyles();
+      setSelectedStyles(selection);
+      controller.current?.filterStyles(selection);
+    };
+    update();
+    window.addEventListener('hashchange', update);
+    return () => window.removeEventListener('hashchange', update);
+  }, []);
+
+  function toggleStyle(style: string | null) {
+    if (style && !selectedStyles.includes(style) && selectedStyles.length >= MAX_SELECTED_STYLES) return;
+    const next = style === null ? [] : selectedStyles.includes(style)
+      ? selectedStyles.filter(value => value !== style) : [...selectedStyles, style];
+    const url = new URL(window.location.href);
+    const hash = new URLSearchParams(url.hash.slice(1));
+    if (next.length) hash.set('styles', next.join(','));
+    else hash.delete('styles');
+    url.hash = hash.toString();
+    window.history.replaceState(window.history.state, '', url);
+    setSelectedStyles(next);
+    controller.current?.filterStyles(next);
+  }
+
+  useEffect(() => {
+    const element = host.current;
+    const libraryElement = libraryHost.current;
+    if (!element || !libraryElement) return;
+    const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
+    const abort = new AbortController();
+    const signal = abort.signal;
+    const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
+    const moduleUrl = '/dj/app.mjs';
+    async function load(libraryElement: HTMLDivElement) {
+      const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
+        const response = await fetch(file, { signal });
+        if (!response.ok) throw Error('DJ asset could not be loaded');
+        return response.text();
+      }));
+      const { mountDj } = await import(/* webpackIgnore: true */ moduleUrl);
+      if (signal.aborted) return;
+      const documentWithTemplate = new DOMParser().parseFromString(markup, 'text/html');
+      const content = documentWithTemplate.querySelector('main');
+      const library = content?.querySelector('.vinyl-dj-library');
+      if (!content || !library) throw Error('DJ template missing');
+      const style = document.createElement('style');
+      style.textContent = (consoleCss + '\n' + themeCss)
+        .replaceAll(':root', ':host')
+        .replace(/\bbody\b(?![\w-])/g, 'main');
+      root.replaceChildren(style, content);
+      libraryElement.replaceChildren(library);
+      controller.current = mountDj(root, library, playlist, {
+        parseKey: parseHarmonicKey,
+        filterByKeys: filterByHarmonicKeys,
+        sortByMetadata: sortByTrackMetadata,
+        onKeyValues: setKeyValues,
+        onVisibleTracks: setNavigation,
+        saveOrder: playlist ? async (trackIds: string[]) => {
+          const { playlists, reorderTracks } = currentPlaylists.current;
+          const source = playlists.find(item => item.id === playlist);
+          if (!source) throw Error('Playlist is unavailable');
+          const ids = [...source.items].sort((a, b) => a.sortOrder - b.sortOrder).map(({ track }) => track.id);
+          const playable = new Set(trackIds);
+          if (ids.filter(id => playable.has(id)).length !== trackIds.length) throw Error('Playlist tracks have changed');
+          // Leave tracks without playable audio in their existing positions.
+          let index = 0;
+          await reorderTracks(playlist, ids.map(id => playable.has(id) ? trackIds[index++] : id));
+        } : undefined,
+      });
+      controller.current?.setLanguage(current.current.lang);
+      controller.current?.search(current.current.search);
+      controller.current?.filterStyles(readStyles());
+      controller.current?.setTrackFilter(currentFilter.current.sort, currentFilter.current.keys);
+    }
+    void load(libraryElement).catch(() => {
+      if (signal.aborted) return;
+      libraryElement.replaceChildren();
+      root.textContent = current.current.lang === 'ru' ? 'Не удалось открыть DJ-пульт.' : 'Could not load the DJ workspace.';
+    });
+    const onLanguage = (event: Event) => {
+      const next = (event as CustomEvent<SiteLang>).detail;
+      current.current.lang = next;
+      setUiLang(next);
+      controller.current?.setLanguage(next);
+    };
+    window.addEventListener('vinyl:language-change', onLanguage);
+    return () => {
+      window.removeEventListener('vinyl:language-change', onLanguage);
+      abort.abort();
+      controller.current?.dispose();
+      controller.current = null;
+      root.replaceChildren();
+      libraryElement.replaceChildren();
+    };
+  }, [playlist]);
+
+  const ru = uiLang === 'ru';
+  const genreChoices = <>
+    <button type="button" aria-pressed={!selectedStyles.length} onClick={() => toggleStyle(null)}>
+      {ru ? 'Все' : 'All'} <sup>{releaseCount}</sup>
+    </button>
+    <div>{styles.map(([style, count]) => {
+      const selected = selectedStyles.includes(style);
+      return <button type="button" key={style} data-style={style} aria-pressed={selected}
+        disabled={!selected && selectedStyles.length >= MAX_SELECTED_STYLES} onClick={() => toggleStyle(style)}>
+        {style} <sup>{count}</sup>
+      </button>;
+    })}</div>
+  </>;
+  return <div className="vinyl-dj-workspace">
+    {!playlist && styles.length > 0 && <>
+      <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
+      <details className="vinyl-dj-mobile-genres">
+        <summary>{ru ? 'Жанры' : 'Genres'}{selectedStyles.length > 0 && ` · ${selectedStyles.length}`}</summary>
+        <div className="paper-styles">{genreChoices}</div>
+      </details>
+    </>}
+    <div className="vinyl-dj-decks" ref={host} />
+    <div className="vinyl-dj-library-region">
+      <div className="vinyl-dj-library-filters">
+        <PlaylistTrackSort ru={ru} sort={sort} onChange={setSort}
+          selectedKeys={keys} onKeysChange={setKeys} keyValues={keyValues} />
+      </div>
+      <div className="vinyl-dj-library-list">
+        <div className="vinyl-dj-library-host" ref={libraryHost} />
+        <CollectionNavigator releases={navigation.tracks} positions={navigation.positions}
+          getScroller={() => libraryHost.current?.querySelector<HTMLElement>('.vinyl-dj-tracklist') ?? null}
+          top={0} bottom={0} right={0} playing={false} ru={ru}
+          labels={{navigation:ru ? 'Прокрутка треков' : 'Track scrolling',position:ru ? 'Позиция в списке треков' : 'Track list position'}} />
+      </div>
+    </div>
+  </div>;
+}

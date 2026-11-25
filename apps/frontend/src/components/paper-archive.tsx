@@ -18,6 +18,7 @@ import { MobileCollectionPicker, type MobileCollectionSection } from './mobile-c
 import { useCollectionCounts } from './use-collection-counts';
 import { ShelfMixTrack } from './shelf-mix-track';
 import { ArchivePageHeader } from './archive-page-header';
+import { CollectionSectionNavigation } from './collection-section-navigation';
 import { getHomeReleaseDetails, getHomeReleases, getCollectionPlaybackQueue } from '../lib/api';
 import { liveCollectionQueue } from '../lib/collection-playback-queue';
 import { ShelfReleaseYear } from './shelf-release-editor';
@@ -25,7 +26,8 @@ import { shelfMobileLayout } from '../lib/shelf-mobile-layout';
 import { COLLECTION_LAYOUT_DURATION, collectionLayoutProgress, mergeVisibleReleaseIndices, extrapolateStackCoverFrame } from '../lib/collection-layout-motion';
 import { CollectionPosition } from './collection-position';
 import { CollectionNavigator } from './collection-navigator';
-import { collectionGridGeometry, gridNavigatorPositions, stackNavigatorState, stackNavigatorTravel } from '../lib/collection-navigator';
+import { archiveCoverGrid, desktopShelfCoverSize, gridNavigatorPositions, stackNavigatorState, stackNavigatorTravel } from '../lib/collection-navigator';
+import { countCollectionStyles, MAX_SELECTED_STYLES } from '../lib/collection-genres';
 import { getBackCoverUrl, getSecondFrontCoverUrl, isBackSidePosition, vinylDisc } from '../lib/release-images';
 import { collapseReleaseCoverSide, releaseCoverSide, toggleReleaseCoverSide, trackRowCoverSide, type CoverSideOverrides } from '../lib/release-cover-side';
 import { retryCoverImage } from '../lib/retry-cover-image';
@@ -33,7 +35,7 @@ import { warmCoverImages } from '../lib/warm-cover-images';
 import { ShelfDiscTransition } from './shelf-disc-transition';
 import { positionStackHoverLabel } from '../lib/stack-hover-position';
 import { getPinnedGenres } from '../lib/pinned-genres';
-import { frameMeasurement, observeCardHeights, setLayoutProperties } from '../lib/layout-measurement';
+import { archiveDesktopContentTop, frameMeasurement, observeCardHeights, setLayoutProperties } from '../lib/layout-measurement';
 import { archiveScrollTransform } from '../lib/archive-scroll-transform';
 import { useShelfMotionPreview } from './use-shelf-motion-preview';
 import { shelfScrollStep } from '../lib/shelf-scroll-step';
@@ -49,7 +51,6 @@ const coverFull = (r: HomeRelease, disc: 1 | 2 = 1) => (disc === 2 ? getSecondFr
 const coverMobile = (r: HomeRelease, disc: 1 | 2 = 1) => disc === 2 ? getSecondFrontCoverUrl(r, 'thumb') || coverFull(r,disc) : r.coverThumbStorageUrl || r.coverMediumStorageUrl || coverFull(r);
 const coverMedium = (r: HomeRelease, disc: 1 | 2 = 1) => disc === 2 ? getSecondFrontCoverUrl(r, 'medium') || coverFull(r,disc) : r.coverMediumStorageUrl || coverFull(r);
 const cover = coverFull;
-const MAX_SELECTED_STYLES = 5;
 
 function ShelfCoverImage({ release, disc = 1, flipped, eager, priority, selected, highQuality, desktopViewport = false }: { release: HomeRelease; disc?: 1 | 2; flipped: boolean; eager: boolean; priority: boolean; selected: boolean; highQuality: boolean; desktopViewport?: boolean }) {
   // Every mobile layout starts with the same medium artwork, including SSR.
@@ -276,10 +277,8 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
   // Quantized scroll snapshots only update the mounted window, not every frame.
   const [windowTravel, setWindowTravel] = useState(0);
   const [windowScroll, setWindowScroll] = useState(0);
-  const columns = viewport.width <= 700 ? 4 : 5;
-  const gridGap = viewport.width <= 700 ? 6 : 20;
-  const sleeveSize = viewport.width <= 700 ? mobileGeometry.coverSize : Math.max(180, Math.min(280, viewport.width * .18));
-  const { size: gridSize, left: gridLeft } = collectionGridGeometry(viewport.width, columns, gridGap, sleeveSize, collectionView);
+  const sleeveSize = viewport.width <= 700 ? mobileGeometry.coverSize : desktopShelfCoverSize(viewport.width);
+  const { size: gridSize, left: gridLeft, columns, gap: gridGap } = archiveCoverGrid(viewport.width, collectionView);
   const cell = gridSize + gridGap;
   const listSize = isTrackCollection ? 40 : viewport.width <= 700 ? 72 : Math.min(sleeveSize, viewport.width * .24);
   const sideSize = gridSize;
@@ -355,11 +354,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
   }, [releases, listLayout.positions, filtering, isTrackListInteractive]);
   const navigatorPositions = useMemo(() => listMix >= 1 ? listLayout.positions : gridNavigatorPositions(releases.length, columns, gridBounds.top, cell),
     [listMix, listLayout.positions, releases.length, columns, gridBounds.top, cell]);
-  const styleCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    allReleases.forEach(r => new Set(r.styles.filter(Boolean)).forEach(style => counts.set(style, (counts.get(style) || 0) + 1)));
-    return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  }, [allReleases]);
+  const styleCounts = useMemo(() => countCollectionStyles(allReleases), [allReleases]);
   useLayoutEffect(() => {
     const scroller = styleScroller.current;
     if (!scroller) return;
@@ -617,9 +612,8 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
         setGridBounds(current => current.top === contentTop && current.bottom === layout.bottom ? current : {top:contentTop,bottom:layout.bottom});
         return;
       }
-      const measuredTop = Math.ceil(Math.max(search?.bottom || 88, heading?.bottom || 0)) + (viewport.width <= 700 ? 2 : 14);
       const modes = document.querySelector('.archive-page-header .paper-layout-controls')?.getBoundingClientRect();
-      const nextTop = activePlaylist && stretch >= 1.85 && modes ? modes.bottom - origin + 10 - 16 : measuredTop;
+      const nextTop = archiveDesktopContentTop(search?.bottom || 88, heading?.bottom || 0, activePlaylist && stretch >= 1.85 && modes ? modes.bottom - origin : undefined);
       const nextBottom = player ? Math.ceil(viewport.height - player.top) + 8 : 84;
       setGridBounds(current => current.top === nextTop && current.bottom === nextBottom ? current : {top:nextTop,bottom:nextBottom});
     };
@@ -1586,7 +1580,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
     setHovered(null);
   }}>
     <header className="paper-header">
-      <ArchivePageHeader lang={uiLang} search={search} searchStatus={searchStatus} onSearchChange={value => {setSearch(value);filterByStyle(null,value);}} activeLayout={activeLayout} onLayoutChange={changeCollectionLayout} onHome={() => {if (mixesMode || favoritesMode) navigateSection('/','collection');else {setPendingSection(null);selectPlaylist(null);}}} />
+      <ArchivePageHeader lang={uiLang} djPlaylistId={activePlaylist} djStyles={activeStyles} showDj={!favoritesMode && !mixesMode && !originalsMode} search={search} searchStatus={searchStatus} onSearchChange={value => {setSearch(value);filterByStyle(null,value);}} activeLayout={activeLayout} onLayoutChange={changeCollectionLayout} onHome={() => {if (mixesMode || favoritesMode) navigateSection('/','collection');else {setPendingSection(null);selectPlaylist(null);}}} />
       {(viewport.width > 700 || mobileContextHeading || release) && <h1 key={activeLayout} className="paper-heading" aria-label={mobileContextHeading ? `${mobileSectionName}: ${mobileContextName}` : headingRelease ? `${headingRelease.artist} : ${headingRelease.title}` : 'Vinyl collection'}>
         <span className="paper-heading-window paper-heading-artist">{mobileContextHeading ? <button type="button" className="paper-heading-picker" aria-haspopup="dialog" aria-expanded={mobilePicker === 'sections'} aria-label={ru ? 'Выбрать раздел' : 'Choose section'} onClick={() => setMobilePicker('sections')}><span className={`paper-heading-section paper-heading-section-${mobileSectionKey}`}>{mobileSectionKey==='originals'?<AudioLines size={14}/>:mobileSectionKey==='favorites'?<Heart size={14}/>:mobileSectionKey==='mixes'?<Disc3 size={14}/>:mobileSectionKey==='playlists'?<ListMusic size={14}/>:<Library size={14}/>}<b>{mobileSectionName}</b><sup>{mobileSectionCount}</sup></span><ChevronDown aria-hidden="true" /></button> : <span key={headingRelease?.artist}>{headingRelease?.artist || (ru ? 'Коллекция винила' : 'Vinyl collection')}</span>}</span>
         {!(mobileContextHeading && favoritesMode) && <>
@@ -1899,13 +1893,26 @@ style={{ '--position': p, '--stack-hover-offset': `calc(var(--stack-size) * ${st
       <p className="paper-release-styles" style={{ animationDelay: `${.55 + Math.min(release.tracks.length, 12) * .065}s` }} aria-label="Release styles">{release.styles.length ? release.styles.map((style, index) => [index > 0 ? ' · ' : null, <em key={style} className={`paper-release-style${activeStyles.includes(style) ? ' is-active' : ''}`}>{style}</em>]) : (ru ? 'Стиль не указан' : 'Style unavailable')}</p>
       </>}
     </aside>}
-    <nav className="paper-sections" aria-label="Collection sections">
-      <button type="button" className="paper-section-collection" aria-current={(pendingSection ? pendingSection==='collection' : !showPlaylists && !activePlaylist && !favoritesMode && !mixesMode) ? 'page' : undefined} onClick={() => {if (mixesMode || favoritesMode) navigateSection('/','collection');else {setPendingSection(null);selectPlaylist(null);}}}><Library size={17} /><span>{ru ? 'Коллекция' : 'Collection'} <sup>{collectionCount ?? counts.releases}</sup></span></button>
-      <button aria-expanded={showPlaylists} aria-current={(pendingSection ? pendingSection==='playlists' : showPlaylists || Boolean(activePlaylist)) ? 'page' : undefined} aria-controls="paper-playlists-panel" onClick={() => {if (mixesMode || favoritesMode) {navigateSection('/?view=playlists','playlists');return;}setPendingSection(null);if (showPlaylists) {setShowPlaylists(false);return;}setShowPlaylists(true);const first=playlists[0];if(first)selectPlaylist(first.id);}}><ListMusic size={17} /><span>{ru ? 'Плейлисты' : 'Playlists'} <sup>{counts.playlists}</sup></span></button>
-      <button type="button" aria-current={(pendingSection ? pendingSection==='mixes' : mixesMode && !originalsMode && !showPlaylists && !activePlaylist) ? 'page' : undefined} className="paper-section-mixes" onClick={()=>{if(!mixesMode || originalsMode)navigateSection('/mixes','mixes');else {setPendingSection(null);setShowPlaylists(false);}}}><Disc3 size={17} /><span>{ru ? 'Миксы' : 'Mixes'} <sup>{mixCount ?? counts.mixes}</sup></span></button>
-      <button type="button" aria-current={(pendingSection ? pendingSection==='originals' : originalsMode && !showPlaylists && !activePlaylist) ? 'page' : undefined} className="paper-section-originals" onClick={()=>{if(!originalsMode)navigateSection('/tracks','originals');else {setPendingSection(null);setShowPlaylists(false);}}}><AudioLines size={17} /><span>{ru ? 'Треки' : 'Tracks'} <sup>{originalCount ?? counts.originals}</sup></span></button>
-      <button type="button" aria-current={(pendingSection ? pendingSection==='favorites' : favoritesMode && !showPlaylists && !activePlaylist) ? 'page' : undefined} className="paper-section-favorites" onClick={()=>{if(!favoritesMode)navigateSection('/favorites','favorites');else {setPendingSection(null);setShowPlaylists(false);}}}><Heart size={17} /><span>{ru ? 'Избранное' : 'Favorites'} <sup>{counts.favorites}</sup></span></button>
-    </nav>
+    <CollectionSectionNavigation
+      ru={ru}
+      counts={{ collection: collectionCount ?? counts.releases, playlists: counts.playlists, mixes: mixCount ?? counts.mixes, originals: originalCount ?? counts.originals, favorites: counts.favorites }}
+      active={pendingSection ?? (showPlaylists || activePlaylist ? 'playlists' : favoritesMode ? 'favorites' : originalsMode ? 'originals' : mixesMode ? 'mixes' : 'collection')}
+      playlistsExpanded={showPlaylists}
+      actions={{
+        collection: () => { if (mixesMode || favoritesMode) navigateSection('/', 'collection'); else { setPendingSection(null); selectPlaylist(null); } },
+        playlists: () => {
+          if (mixesMode || favoritesMode) { navigateSection('/?view=playlists', 'playlists'); return; }
+          setPendingSection(null);
+          if (showPlaylists) { setShowPlaylists(false); return; }
+          setShowPlaylists(true);
+          const first = playlists[0];
+          if (first) selectPlaylist(first.id);
+        },
+        mixes: () => { if (!mixesMode || originalsMode) navigateSection('/mixes', 'mixes'); else { setPendingSection(null); setShowPlaylists(false); } },
+        originals: () => { if (!originalsMode) navigateSection('/tracks', 'originals'); else { setPendingSection(null); setShowPlaylists(false); } },
+        favorites: () => { if (!favoritesMode) navigateSection('/favorites', 'favorites'); else { setPendingSection(null); setShowPlaylists(false); } },
+      }}
+    />
     <nav id="paper-playlists-panel" className="paper-playlists" aria-label="Playlists" data-open={showPlaylists} aria-hidden={!showPlaylists} inert={!showPlaylists}>
       {playlistsLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
       {playlists.map(p => <button key={p.id} aria-pressed={activePlaylist === p.id} onClick={() => selectPlaylist(p.id)}>{p.name} <sup>{p.items.length}</sup></button>)}

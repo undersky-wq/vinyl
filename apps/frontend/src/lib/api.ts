@@ -2,6 +2,7 @@ import {
   AuthUser,
   AuthSettings,
   SiteSettings,
+  DjTrackAnalysis,
   HomeRelease,
   HomeReleaseApi,
   LibraryFeedResponse,
@@ -162,20 +163,25 @@ function mapHomeRelease(release: HomeReleaseApi): HomeRelease {
     secondBackCoverThumbUrl: release.secondBackCoverThumbUrl,
     secondBackCoverMediumUrl: release.secondBackCoverMediumUrl,
     images: release.images,
-    tracks: orderedTracks.map((track) => ({
-      id: track.id,
-      title: track.title,
-      artists: track.artists || [],
-      bpm: track.bpm ?? null,
-      key: track.key ?? null,
-      position: track.position,
-      waveformData: Array.isArray(track.waveformData)
-        ? track.waveformData.filter((value): value is number => typeof value === 'number')
-        : [],
-      audioUrl: track.audioFiles.find((file) => file.storageUrl)?.storageUrl || '',
-      durationRaw: track.durationRaw,
-      durationSec: track.durationSec,
-    })),
+    tracks: orderedTracks.map((track) => {
+      const audio = track.audioFiles.find((file) => file.storageUrl);
+      return {
+        id: track.id,
+        title: track.title,
+        artists: track.artists || [],
+        bpm: track.bpm ?? null,
+        key: track.key ?? null,
+        position: track.position,
+        waveformData: Array.isArray(track.waveformData)
+          ? track.waveformData.filter((value): value is number => typeof value === 'number')
+          : [],
+        audioUrl: audio?.storageUrl || '',
+        audioFileId: audio?.id,
+        audioRevision: audio?.updatedAt,
+        durationRaw: track.durationRaw,
+        durationSec: track.durationSec,
+      };
+    }),
   };
 }
 
@@ -186,6 +192,10 @@ export async function getHomeReleases(searchParams?: URLSearchParams, cookieHead
   });
 
   return releases.map(mapHomeRelease);
+}
+
+export function getDjTrackAnalyses(cookie: string) {
+  return fetchJson<DjTrackAnalysis[]>('/audio/dj-analysis', { headers: { cookie }, cache: 'no-store' });
 }
 
 export async function getReleaseStyles(cookieHeader?: string) {

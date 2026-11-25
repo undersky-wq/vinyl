@@ -44,6 +44,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
    const moved=await panel.boundingBox();assert(Math.abs(moved.y-bounds.y-60)<2,'wheel draggable by header');assert(moved.x>=0&&moved.x+moved.width<=width,'drag stays within screen');
    const alias=panel.getByRole('checkbox',{name:'D#m: 2',exact:true});await alias.click();await page.waitForFunction(()=>document.querySelectorAll('.paper-list-tracks.is-compact-track').length===2);
    assert.equal(await alias.getAttribute('aria-checked'),'true');
+   assert.equal(await alias.evaluate(el=>getComputedStyle(el).outlineStyle),'none','no rectangular focus ring after key click');
+   assert.deepEqual(await rows.locator('.paper-track-key').allTextContents(),['D#m','D#m'],'aliases display exactly as on wheel');
    assert.equal(await trigger.locator('sup').textContent(),'1');
    const counter=await trigger.locator('sup').boundingBox(),icon=await trigger.locator('svg').boundingBox();
    assert(counter.x>=icon.x+icon.width&&counter.y<icon.y,'wheel count above and right of icon');

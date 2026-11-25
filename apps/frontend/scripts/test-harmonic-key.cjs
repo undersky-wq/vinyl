@@ -1,6 +1,8 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),Module=require('node:module'),ts=require('typescript');
 const filename=path.resolve(__dirname,'../src/lib/harmonic-key.ts'),m=new Module(filename,module);m.filename=filename;m.paths=module.paths;m._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,filename);
 const {parseHarmonicKey:get,cycleTrackSort:cycle,sortByTrackMetadata:sort}=m.exports;
+for(const [value,label] of [['A#','Bb'],['C#','Db'],['D#','Eb'],['G#','Ab'],['Gb','F#'],['Ebm','D#m'],['A#m','Bbm'],['Abm','G#m'],['8A','Am'],['1d','C']])assert.equal(m.exports.formatHarmonicKey(value),label);
+for(const label of [...m.exports.HARMONIC_MAJOR_KEYS,...m.exports.HARMONIC_MINOR_KEYS])assert.equal(m.exports.formatHarmonicKey(label),label);
 for(const [a,b]of [['Ebm','D#m'],['Dbm','C#m'],['Gb','F#'],['Ab','G#'],['Bb','A#'],['Am','1m'],['C','1d'],['Am','8A'],['C','8B'],['G#m','1A']])assert.deepEqual(get(a),get(b),`${a} equals ${b}`);
 assert.equal(get('not-a-key'),null);assert.equal(get(null),null);assert.equal(get(' Am ').order,0);
 function lum(hex){const c=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);return c.reduce((s,n,i)=>s+n*[.2126,.7152,.0722][i],0);}

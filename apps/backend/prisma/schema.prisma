@@ -32,6 +32,7 @@ model User {
   updatedAt       DateTime         @updatedAt
   collectionItems CollectionItem[]
   audioFiles      AudioFile[]
+  djTrackAnalyses DjTrackAnalysis[]
   playlists       Playlist[]
   sessions        Session[]
   twoFactorCredential TwoFactorCredential?
@@ -235,6 +236,22 @@ model AudioFile {
   updatedAt       DateTime @updatedAt
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   track           Track    @relation(fields: [trackId], references: [id], onDelete: Cascade)
+  djTrackAnalyses DjTrackAnalysis[]
+}
+
+model DjTrackAnalysis {
+  userId           String
+  audioFileId      String
+  audioRevision    DateTime
+  algorithmVersion Int
+  bpm              Float?
+  musicalKey       String?
+  offset           Float
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  audioFile        AudioFile @relation(fields: [audioFileId], references: [id], onDelete: Cascade)
+
+  @@id([userId, audioFileId, audioRevision, algorithmVersion])
+  @@index([audioFileId])
 }
 
 model Playlist {

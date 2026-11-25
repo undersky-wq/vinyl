@@ -1,10 +1,8 @@
 import { useEffect,useId,useRef,useState,type CSSProperties } from 'react';
 import { GripHorizontal,X } from 'lucide-react';
-import { parseHarmonicKey } from '../lib/harmonic-key';
+import { HARMONIC_MAJOR_KEYS as majors,HARMONIC_MINOR_KEYS as minors,parseHarmonicKey } from '../lib/harmonic-key';
 import './harmonic-key-filter.css';
 
-const majors=['C','G','D','A','E','B','F#','Db','Ab','Eb','Bb','F'];
-const minors=['Am','Em','Bm','F#m','C#m','G#m','D#m','Bbm','Fm','Cm','Gm','Dm'];
 function point(radius:number,angle:number){const a=angle*Math.PI/180;return [160+radius*Math.sin(a),160-radius*Math.cos(a)];}
 function wedge(inner:number,outer:number,index:number){const a=index*30-15,b=a+30,p=point(outer,a),q=point(outer,b),r=point(inner,b),s=point(inner,a);return `M ${p} A ${outer} ${outer} 0 0 1 ${q} L ${r} A ${inner} ${inner} 0 0 0 ${s} Z`;}
 

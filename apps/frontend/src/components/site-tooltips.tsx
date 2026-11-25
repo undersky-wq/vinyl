@@ -26,7 +26,8 @@ export function SiteTooltips() {
       owner = null;
       anchorPosition = null;
     };
-    const find = (target: EventTarget | null) => target instanceof Element ? target.closest<HTMLElement>('[data-site-tooltip],[data-tooltip]') : null;
+    const find = (event: Event) => event.composedPath().find((target): target is HTMLElement =>
+      target instanceof HTMLElement && target.matches('[data-site-tooltip],[data-tooltip]')) ?? null;
     const show = (target: HTMLElement | null, keyboard = false) => {
       if (target === owner) return;
       hide();
@@ -47,14 +48,19 @@ export function SiteTooltips() {
         const left = viewport?.offsetLeft || 0, top = viewport?.offsetTop || 0;
         const width = viewport?.width || window.innerWidth, height = viewport?.height || window.innerHeight;
         tip.style.left = `${Math.max(left + 8, Math.min(anchor.left + anchor.width / 2 - box.width / 2, left + width - box.width - 8))}px`;
-        const y = anchor.bottom + box.height + 8 <= top + height - 8 ? anchor.bottom + 8 : anchor.top - box.height - 8;
+        const fitsBelow = anchor.bottom + box.height + 8 <= top + height - 8;
+        const root = target.getRootNode();
+        const container = root instanceof ShadowRoot ? root.host : target;
+        tip.toggleAttribute('data-slide-down', fitsBelow && Boolean(container.closest('.paper-section-page--dj')));
+        const y = fitsBelow ? anchor.bottom + 8 : anchor.top - box.height - 8;
         tip.style.top = `${Math.max(top + 8, Math.min(y, top + height - box.height - 8))}px`;
         target.setAttribute('aria-describedby', [...new Set([...(target.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean), id])].join(' '));
       }, keyboard ? 0 : 180);
     };
-    const over = (event: PointerEvent) => { if (event.pointerType !== 'touch' && !event.buttons) show(find(event.target)); };
+    const over = (event: PointerEvent) => { if (event.pointerType !== 'touch' && !event.buttons) show(find(event)); };
+    const shadowMove = (event: PointerEvent) => { if (event.target instanceof HTMLElement && event.target.shadowRoot) over(event); };
     const out = (event: PointerEvent) => { if (owner && !(event.relatedTarget instanceof Node && owner.contains(event.relatedTarget))) hide(); };
-    const focus = (event: FocusEvent) => { if (Date.now() >= touchUntil) show(find(event.target), true); };
+    const focus = (event: FocusEvent) => { if (Date.now() >= touchUntil) show(find(event), true); };
     const blur = (event: FocusEvent) => { if (owner && !(event.relatedTarget instanceof Node && owner.contains(event.relatedTarget))) hide(); };
     const down = (event: PointerEvent) => { if (event.pointerType === 'touch') touchUntil = Date.now() + 800; hide(); };
     const key = (event: KeyboardEvent) => { if (event.key === 'Escape') hide(); };
@@ -64,6 +70,7 @@ export function SiteTooltips() {
       if (Math.abs(box.left - anchorPosition.left) > 1 || Math.abs(box.top - anchorPosition.top) > 1) hide();
     };
     document.addEventListener('pointerover', over);
+    document.addEventListener('pointermove', shadowMove);
     document.addEventListener('pointerout', out);
     document.addEventListener('focusin', focus);
     document.addEventListener('focusout', blur);
@@ -78,6 +85,7 @@ export function SiteTooltips() {
       hide();
       delete document.documentElement.dataset.siteTooltips;
       document.removeEventListener('pointerover', over);
+      document.removeEventListener('pointermove', shadowMove);
       document.removeEventListener('pointerout', out);
       document.removeEventListener('focusin', focus);
       document.removeEventListener('focusout', blur);

@@ -17,7 +17,7 @@ export function installNavigationPrefetch(router: PrefetchRouter, root: Document
       ? '/?view=playlists' : Object.entries(sectionRoutes).find(([name]) => target.classList.contains(name))?.[1]);
     if (!href) return;
     const url = new URL(href, location.href);
-    if (url.origin !== location.origin || !['/', '/mixes', '/tracks', '/favorites', '/about'].includes(url.pathname)) return;
+    if (url.origin !== location.origin || !['/', '/mixes', '/tracks', '/favorites', '/about', '/dj'].includes(url.pathname)) return;
     const destination = url.pathname + url.search;
     if (destination === location.pathname + location.search || warmed.has(destination)) return;
     warmed.add(destination);

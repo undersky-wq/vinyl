@@ -238,7 +238,7 @@ html[data-visual-variant='shelf'] {
   --shelf-playlists-accent:#27874d;
   --shelf-mixes-accent:#8950c8;
 }
-html[data-visual-variant='shelf'][data-shelf-theme] .paper-archive .paper-styles button[aria-pressed='true'] {
+html[data-visual-variant='shelf'][data-shelf-theme] :is(.paper-archive,.paper-section-page--dj) .paper-styles button[aria-pressed='true'] {
   color:var(--shelf-collection-accent)!important;
 }
 html[data-visual-variant='shelf'][data-shelf-theme] .paper-archive .paper-playlists button[aria-pressed='true'] {

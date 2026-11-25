@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DJ — MityaDima</title><link rel="stylesheet" href="console.css"><link rel="stylesheet" href="vinyl.css"></head>
+<body><main>
+<div class="session-info"><span id="active-deck">ПРОБЕЛ → ДЕКА A</span></div><div class="workspace">
+<section class="deck panel" aria-label="Музыкальный плеер">
+<div class="wave-track-heading">
+  <div class="deck-track-identity">
+    <div class="cover track-art-slot" id="cover" aria-hidden="true"><img id="track-art" alt="" hidden></div>
+    <h2 class="deck-track-name"><span id="track-artist" class="deck-track-artist" hidden></span><span id="track-title">Трек не загружен</span></h2>
+  </div>
+</div>
+<div class="panel-top"><span><i class="dot"></i> DECK A</span><span id="play-state">ОЖИДАНИЕ ТРЕКА</span></div>
+<div class="track"><div class="track-info"><div class="track-metadata"><span class="key-field">KEY <output id="musical-key" aria-label="Тональность трека">—</output></span><span id="track-detail">MP3 · WAV · OGG · M4A</span></div><label class="file-button" for="files">＋ Выбрать треки</label><input id="files" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple><button id="demo" class="text-button">Послушать демо</button></div></div>
+<div class="wave-toolbar"><span>WAVEFORM</span><span class="spectrum-legend"><i>Низ</i><i>Середина</i><i>Верх</i></span><button id="zoom-out" aria-label="Уменьшить волну">−</button><input id="zoom" aria-label="Масштаб волны" type="range" min="1" max="6" value="3"><button id="zoom-in" aria-label="Увеличить волну">+</button><output id="zoom-value">16 долей</output></div><div class="wave-area"><canvas id="wave" aria-label="Волна трека"></canvas><div class="wave-placeholder" id="wave-placeholder">ЗАГРУЗИ ТРЕК ДЛЯ WAVEFORM</div></div>
+<canvas class="overview" id="overview" aria-label="Обзор всего трека"></canvas><div class="grid-editor" aria-label="Сетка и привязка"><div class="grid-controls"><label class="snap-toggle"><input id="snap" type="checkbox"><span>snap</span></label><select id="snap-size" aria-label="Привязка перемотки"><option value="1">1 доля</option><option value="4">1 такт</option></select><button id="grid-here" disabled>1-я доля здесь</button><button id="grid-left" aria-label="Сдвинуть сетку влево" disabled>← 10 мс</button><button id="grid-right" aria-label="Сдвинуть сетку вправо" disabled>10 мс →</button></div><p class="grid-status" id="grid-status">Сетка появится после анализа BPM</p></div>
+<div class="loop-controls">
+  <label for="loop-size">LOOP · доли</label>
+  <select id="loop-size"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option><option>32</option></select>
+  <button id="loop-toggle" aria-pressed="false" aria-label="Включить луп" data-dj-label="Включить луп" title="Включить луп" disabled>
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4 M21 6H7a4 4 0 0 0-4 4v1 M7 22l-4-4 4-4 M3 18h14a4 4 0 0 0 4-4v-1"/></svg>
+  </button>
+  <span id="loop-status">Выбери длину в долях</span>
+</div>
+<input id="seek" class="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Позиция в треке" disabled><div class="time"><span id="elapsed">00:00</span><span id="duration">00:00</span></div>
+<div class="sync-controls"><button id="master" aria-pressed="false">master</button><button id="sync">sync</button><span id="sync-status">Совместить BPM и доли</span></div>
+<div class="transport">
+  <button id="previous" class="square" aria-label="Предыдущий трек" disabled>⏮</button>
+  <button id="play" class="play" aria-label="Играть" data-dj-label="Играть" disabled>
+    <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play-symbol" d="M3 1v14l12-7Z"/><path class="pause-symbol" d="M3 2h3v12H3zM10 2h3v12h-3z"/></svg>
+  </button>
+  <button id="stop" class="square" aria-label="Остановить" disabled>■</button>
+  <button id="next" class="square" aria-label="Следующий трек" disabled>⏭</button>
+  <span class="shortcut">Пробел — пауза</span>
+</div>
+<div class="bpm-panel"><div class="bpm-live"><span>ТЕКУЩИЙ ТЕМП</span><div><output id="bpm-current" aria-label="Текущий BPM">—</output><b>BPM</b></div></div><div class="bpm-source"><label for="bpm-original">BPM ПРИ 0%</label><input id="bpm-original" type="number" min="40" max="300" step="any" placeholder="—" disabled><div class="bpm-adjust"><button id="bpm-half" disabled aria-label="Уменьшить исходный BPM вдвое">÷2</button><button id="bpm-double" disabled aria-label="Удвоить исходный BPM">×2</button></div><p id="bpm-status">Загрузи трек</p></div></div><div class="nudge-controls"><button id="nudge-down" aria-label="Притормозить">− Притормозить</button><span id="nudge-state">Подкрутка: отпусти для возврата</span><button id="nudge-up" aria-label="Подтолкнуть">Подтолкнуть +</button></div><div class="mix-controls"><div><div class="control-label"><label for="rate">ТЕМП · ±8%</label><output id="rate-value">0%</output></div><input id="rate" type="range" min="-8" max="8" step="0.01" value="0"><div class="range-ends"><span>−8%</span><button id="reset-rate" class="text-button">Сбросить</button><span>+8%</span></div></div><div><div class="control-label"><label for="volume">ГРОМКОСТЬ</label><output id="volume-value">70%</output></div><input id="volume" type="range" min="0" max="100" value="70"><div class="range-ends"><span>0%</span><span>100%</span></div></div></div>
+<input id="pitch" type="checkbox" hidden>
+<div class="queue-head"><span>ТВОИ ТРЕКИ</span><span id="queue-count">0 треков</span></div><ol id="queue"><li class="empty">Добавь файлы или запусти демо, чтобы попробовать плеер.</li></ol>
+<p class="format-note">* Поддержка форматов зависит от браузера. Начни с MP3 или WAV.</p>
+</section>
+</div>
+<section class="vinyl-dj-library" aria-labelledby="library-heading">
+  <h2 id="library-heading" hidden>Библиотека</h2>
+  <p id="library-empty" role="status">Загружаем коллекцию…</p>
+  <div id="library-tracks" class="vinyl-dj-tracklist playlist-tracklist favorites-tracklist" role="list" aria-labelledby="library-heading"></div>
+</section>
+
+<div id="notice" role="status" aria-live="polite" hidden></div><audio id="audio" preload="metadata"></audio>
+</main><script>location.replace('/dj'+location.search)</script></body></html>

@@ -1,0 +1,31 @@
+.paper-sections{display:flex;flex-direction:column;align-items:flex-start;gap:0;font:600 clamp(14px,1.15vw,19px)/1.4 Arial,Helvetica,sans-serif;letter-spacing:-.6px}
+.paper-sections button,.paper-sections a{display:flex;align-items:center;gap:8px;border:0;background:none;padding:2px 0;color:#aaa;font:inherit;text-decoration:none;cursor:pointer;transition:color .25s}
+.collection-section-navigation :is(button,a){letter-spacing:normal}
+.paper-sections svg{flex:none;transition:color .25s,transform .3s}
+.paper-sections sup{font-size:.65em;margin-left:3px;font-variant-numeric:tabular-nums}
+.paper-sections :is(button,a):hover{color:#111}
+.paper-sections :is(button,a):hover svg{transform:translateX(-3px)}
+.paper-sections button[aria-expanded=true] svg,.paper-sections button[aria-current=page] svg{color:#27874d}
+.paper-sections button[aria-expanded=true],.paper-sections button[aria-current=page]{color:#111}
+.paper-sections button[aria-current=page] svg{color:#27874d}
+.paper-sections .paper-section-collection[aria-current=page] svg{color:#3478db}
+.paper-sections .paper-section-mixes[aria-current=page] svg{color:#8950c8}
+.paper-sections .paper-section-favorites[aria-current=page] svg{color:#db3045}
+.paper-sections .paper-section-originals[aria-current=page] svg{color:#b77713}
+.paper-sections :is(a,button):not([aria-current=page]):not([aria-expanded=true]) svg{color:currentColor}
+.paper-sections{--section-icon-accent:#27874d}
+html body .paper-sections :is(a,button)[aria-current='page'],
+html body .paper-sections :is(a,button)[aria-current='page'] :is(span,sup,svg),
+html[data-visual-variant][data-shelf-theme] body .paper-sections :is(a,button)[aria-current='page'],
+html[data-visual-variant][data-shelf-theme] body .paper-sections :is(a,button)[aria-current='page'] :is(span,sup,svg){color:var(--section-icon-accent)!important}
+.paper-sections .paper-section-collection{--section-icon-accent:#3478db}
+.paper-sections .paper-section-mixes{--section-icon-accent:#8950c8}
+.paper-sections .paper-section-favorites{--section-icon-accent:#db3045}
+.paper-sections .paper-section-originals{--section-icon-accent:#b77713}
+html[data-shelf-theme='dark'] .paper-sections .paper-section-originals{--section-icon-accent:#e5ab4c}
+.paper-sections a[aria-current=page]{color:#111}
+@media(max-width:700px){
+.paper-sections{font-size:14px}
+.paper-sections :is(button,a){gap:5px;height:24px;box-sizing:border-box;line-height:20px}
+.paper-sections svg{width:14px;height:14px}
+}

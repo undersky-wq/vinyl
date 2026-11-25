@@ -1,4 +1,6 @@
 export type TrackSort = { field: 'key' | 'bpm'; direction: 'asc' | 'desc' } | null;
+export const HARMONIC_MAJOR_KEYS=['C','G','D','A','E','B','F#','Db','Ab','Eb','Bb','F'] as const;
+export const HARMONIC_MINOR_KEYS=['Am','Em','Bm','F#m','C#m','G#m','D#m','Bbm','Fm','Cm','Gm','Dm'] as const;
 const majorColors = ['#d67adf','#8a7aa3','#6f93c7','#55b8e9','#49d2d5','#50c989','#73e86e','#aee650','#ffe75a','#ffb85b','#e9484e','#f544a1'];
 const minorColors = ['#dfb2e5','#b7afc5','#b6c8df','#9ad9ea','#86dddd','#97d8c0','#9def98','#cceb9b','#fff0a1','#ffd8a1','#ef9295','#f28bc4'];
 const majorPitches = [0,7,2,9,4,11,6,1,8,3,10,5];
@@ -25,8 +27,9 @@ export function parseHarmonicKey(value?: string | null) {
     const pitch=(pitches[match[1].toUpperCase()]+(match[2]==='#'?1:match[2].toLowerCase()==='b'?-1:0)+12)%12;
     circleIndex=majorPitches.indexOf((pitch+(minor?3:0))%12);
   }
-  return { circleIndex,minor,order:circleIndex*2+(minor?0:1),...colors[minor?1:0][circleIndex] };
+  return { circleIndex,minor,order:circleIndex*2+(minor?0:1),label:(minor?HARMONIC_MINOR_KEYS:HARMONIC_MAJOR_KEYS)[circleIndex],...colors[minor?1:0][circleIndex] };
 }
+export function formatHarmonicKey(value?:string|null){return parseHarmonicKey(value)?.label||value?.trim()||'—';}
 export function getHarmonicKeyOrder(value?: string | null) { return parseHarmonicKey(value)?.order ?? null; }
 export function filterByHarmonicKeys<T>(items:readonly T[],keys:readonly number[],value:(item:T)=>string|null|undefined):T[]{
   if(!keys.length)return [...items];

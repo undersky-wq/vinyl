@@ -12,7 +12,7 @@ type NavigatorTransport = {
   seek: (progress: number, smooth: boolean) => void;
 };
 
-export function CollectionNavigator({ releases, positions, getScroller, top, bottom, right, playingReleaseId, playing, ru, onRevealOutside, transport }: {
+export function CollectionNavigator({ releases, positions, getScroller, top, bottom, right, playingReleaseId, playing, ru, transport, labels }: {
   releases: NavigatorRelease[];
   positions: number[];
   getScroller: () => HTMLElement | null;
@@ -22,8 +22,9 @@ export function CollectionNavigator({ releases, positions, getScroller, top, bot
   playingReleaseId?: string;
   playing: boolean;
   ru: boolean;
-  onRevealOutside: () => void;
+  onRevealOutside?: () => void;
   transport?: NavigatorTransport;
+  labels?: { navigation: string; position: string };
 }) {
   const rail = useRef<HTMLDivElement>(null);
   const getScrollerRef = useRef(getScroller);
@@ -93,10 +94,10 @@ export function CollectionNavigator({ releases, positions, getScroller, top, bot
   if (!releases.length || position.maximum <= 0) return null;
   return <nav className={`collection-navigator${visible || dragging ? ' is-visible' : ''}${dragging ? ' is-dragging' : ''}`}
     style={{ top: top + 10, bottom: bottom + 12, right } as CSSProperties}
-    aria-label={ru ? 'Быстрый переход по коллекции' : 'Quick collection navigation'}>
+    aria-label={labels?.navigation ?? (ru ? 'Быстрый переход по коллекции' : 'Quick collection navigation')}>
     <div className="collection-navigator__rail" ref={rail}>
       <div className="collection-navigator__seek" role="slider" tabIndex={0} aria-orientation="vertical"
-        aria-label={ru ? 'Место в коллекции' : 'Collection position'} aria-valuemin={1} aria-valuemax={releases.length}
+        aria-label={labels?.position ?? (ru ? 'Место в коллекции' : 'Collection position')} aria-valuemin={1} aria-valuemax={releases.length}
         aria-valuenow={position.index + 1} aria-valuetext={`${position.index + 1} / ${releases.length}: ${preview?.artist} — ${preview?.title}`}
         onPointerDown={event => {
           if (event.button !== 0) return;

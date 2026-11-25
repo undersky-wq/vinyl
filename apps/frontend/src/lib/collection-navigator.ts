@@ -11,6 +11,17 @@ export function collectionGridGeometry(width: number, columns: number, gap: numb
   return { size, left: mobile && reserveNavigator ? width * .03 : (width - (columns * size + (columns - 1) * gap)) / 2 };
 }
 
+export function desktopShelfCoverSize(width: number) {
+  return Math.max(180, Math.min(280, width * .18));
+}
+
+export function archiveCoverGrid(width: number, reserveNavigator: boolean) {
+  const columns = width <= 700 ? 4 : 5;
+  const gap = width <= 700 ? 6 : 20;
+  const { size, left } = collectionGridGeometry(width, columns, gap, desktopShelfCoverSize(width), reserveNavigator);
+  return { size, left, columns, gap, width: columns * size + (columns - 1) * gap };
+}
+
 export function gridNavigatorPositions(count: number, columns: number, top: number, cell: number) {
   return Array.from({ length: count }, (_, index) => top + 12 + Math.floor(index / columns) * cell);
 }

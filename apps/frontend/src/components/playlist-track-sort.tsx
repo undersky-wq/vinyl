@@ -1,6 +1,7 @@
 import { ArrowDown,ArrowUp } from 'lucide-react';
 import { cycleTrackSort,type TrackSort } from '../lib/harmonic-key';
 import { HarmonicKeyFilter } from './harmonic-key-filter';
+import './playlist-track-sort.css';
 
 export function PlaylistTrackSort({sort,onChange,ru,selectedKeys,onKeysChange,keyValues}:{sort:TrackSort;onChange:(sort:TrackSort)=>void;ru:boolean;selectedKeys:readonly number[];onKeysChange:(keys:number[])=>void;keyValues:(string|null|undefined)[]}) {
   return <div className="paper-playlist-sort" role="group" aria-label={ru?'Сортировка треков':'Track sorting'}>

@@ -7,7 +7,7 @@ html body :is(.paper-archive .paper-identity,.paper-section-page .paper-page-ide
   letter-spacing:-.6px;pointer-events:auto;
 }
 html body :is(.paper-identity>div,.paper-page-identity-text){flex:1;min-width:0}
-html body :is(.paper-archive .paper-sections,.paper-section-page .paper-page-nav){view-transition-name:collection-navigation}
+html body :is(.paper-archive .paper-sections,.paper-section-page .paper-page-nav,.vinyl-dj-navigation){view-transition-name:collection-navigation}
 body:has(:is(.paper-archive,.paper-section-page)) .mini-player{view-transition-name:collection-player}
 ::view-transition-group(collection-identity),
 ::view-transition-group(collection-navigation),

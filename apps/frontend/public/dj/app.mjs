@@ -1,0 +1,100 @@
+import {channelStrip} from './mixer.mjs';
+import {createDeck} from './deck.mjs';
+import {PhaseSync} from './phase-sync.mjs';
+import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
+import {connectLibrary} from './library.mjs';
+import {installDjLanguage} from './language.mjs';
+import {installDjPopups} from './popups.mjs';
+export function mountDj(root, libraryRoot, playlist, metadata){
+const $=id=>root.querySelector('#'+id);
+const state={noticeTimer:0,activeDeck:'A'};
+function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
+const first=root.querySelector('.deck'),second=first.cloneNode(true);first.after(second);$('audio').remove();
+const decks={};
+for(const [id,root]of [['A',first],['B',second]]){
+  root.id='deck-'+id;root.dataset.deck=id;root.setAttribute('aria-label','Дека '+id);
+  for(const el of root.querySelectorAll('[id]')){el.dataset.control=el.id;el.id=id+'-'+el.id;}
+  for(const label of root.querySelectorAll('label[for]'))label.htmlFor=id+'-'+label.htmlFor;
+  root.querySelector('.shortcut').textContent='Пробел — выбранная дека';
+  const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message));decks[id]=deck;
+  root.addEventListener('pointerdown',()=>selectDeck(id));root.addEventListener('focusin',()=>selectDeck(id));
+}
+const mixer=document.createElement('section');mixer.className='mixer panel';mixer.setAttribute('aria-label','Микшер громкости');mixer.innerHTML='<div class="mixer-channels"></div>';
+const meters=[];
+for(const deck of Object.values(decks)){
+  const {strip,meter}=channelStrip(deck);
+  deck.setVolume(1);
+  mixer.querySelector('.mixer-channels').append(strip);
+  strip.addEventListener('pointerdown',()=>selectDeck(deck.id));
+  meters.push(meter);
+}
+first.after(mixer);
+const phaseStrips=Object.values(decks).map(createPhaseStrip);
+const disposePopups=installDjPopups(root);
+let masterDeck='A';
+function showSync(){for(const deck of Object.values(decks)){const active=phaseSync.pair?.follower===deck.id;deck.ui('sync').classList.toggle('active',active);deck.ui('sync').setAttribute('aria-pressed',String(active));deck.ui('master').classList.toggle('active',deck.id===masterDeck);deck.ui('master').setAttribute('aria-pressed',String(deck.id===masterDeck));deck.ui('sync-status').textContent=active?'SYNC → '+masterDeck+' · виниловый темп':deck.id===masterDeck?'MASTER · ведущая дека':'SYNC → дека '+masterDeck;}}
+const phaseSync=new PhaseSync(decks,notice,pair=>{if(pair)masterDeck=pair.master;showSync();});
+for(const deck of Object.values(decks))deck.bindSync(phaseSync);
+function setMaster(id){masterDeck=id;showSync();}
+for(const deck of Object.values(decks)){deck.ui('master').onclick=async()=>{if(phaseSync.pair)await phaseSync.disable();setMaster(deck.id);};deck.ui('sync').onclick=async()=>{const reference=masterDeck===deck.id?(deck.id==='A'?'B':'A'):masterDeck;await phaseSync.toggle(deck.id,reference);showSync();};}
+setMaster('A');
+function selectDeck(id){state.activeDeck=id;for(const deck of Object.values(decks))deck.root.classList.toggle('selected',deck.id===id);$('active-deck').textContent='ПРОБЕЛ → ДЕКА '+id;}
+selectDeck('A');
+root.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|BUTTON|TEXTAREA|SELECT/.test(e.target.tagName)){e.preventDefault();decks[state.activeDeck].toggle();}});
+const repaint=()=>Object.values(decks).forEach(d=>d.drawWave(true));
+const layout=new ResizeObserver(repaint);layout.observe(root.querySelector('.workspace'));
+const theme=new MutationObserver(repaint);
+theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-shelf-theme']});
+const library=connectLibrary(libraryRoot,decks,notice,metadata);
+const language=installDjLanguage(root);
+const libraryLanguage=installDjLanguage(libraryRoot);
+const libraryStatus=libraryRoot.querySelector('#library-empty');
+const catalogRequest=new AbortController();
+async function loadCatalog(){
+  const {signal}=catalogRequest;
+  const params=new URLSearchParams();
+  if(playlist)params.set('playlist',playlist);
+  try{
+    const response=await fetch('/dj-catalog?'+params,{signal});
+    const data=await response.json();
+    if(!response.ok)throw Error(data.error);
+    if(signal.aborted)return;
+    libraryStatus.textContent='В этом списке нет треков с аудио.';
+    library.showCatalog(data.tracks,data.canSaveAnalysis===true);
+  }catch(error){
+    if(!signal.aborted){
+      libraryStatus.textContent=error.message||'Не удалось загрузить коллекцию.';
+      library.showCatalog([]);
+    }
+  }
+}
+loadCatalog();
+let frame;
+function tick(now){
+  for(const deck of Object.values(decks))deck.tick(now);
+  for(const meter of meters)meter.update(now);
+  phaseSync.update(now);
+  updatePhaseStrips(phaseStrips);
+  frame=requestAnimationFrame(tick);
+}
+frame=requestAnimationFrame(tick);
+return {
+  setLanguage(locale){language.setLanguage(locale);libraryLanguage.setLanguage(locale);},
+  search:library.search,
+  setTrackFilter:library.setTrackFilter,
+  filterStyles(values){if(!playlist)library.filterStyles(values);},
+  dispose(){
+    cancelAnimationFrame(frame);
+    clearTimeout(state.noticeTimer);
+    catalogRequest.abort();
+    layout.disconnect();
+    theme.disconnect();
+    disposePopups();
+    language.dispose();
+    libraryLanguage.dispose();
+    library.dispose();
+    for(const meter of meters)meter.dispose();
+    for(const deck of Object.values(decks))deck.dispose();
+  },
+};
+}

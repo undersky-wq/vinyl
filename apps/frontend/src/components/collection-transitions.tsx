@@ -42,7 +42,7 @@ export function CollectionTransitions({ lang = 'en' }: { lang?: SiteLang }) {
         }, reduced ? 0 : 320);
         return;
       }
-      if (!link.closest('.paper-archive,.paper-section-page')) return;
+      if (location.pathname === '/dj' || !link.closest('.paper-archive,.paper-section-page')) return;
       if (url.origin !== location.origin || !['/', '/mixes', '/tracks', '/favorites'].includes(url.pathname)) return;
       if (url.pathname === location.pathname && url.search === location.search) return;
       event.preventDefault();

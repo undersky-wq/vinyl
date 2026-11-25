@@ -1,8 +1,16 @@
 /* Shared by page content, status messages and portalled dialogs in the Shelf design. */
 html[data-visual-variant='shelf'] {
   --shelf-font-family: Arial, Helvetica, sans-serif;
+  --shelf-compact-track-font: 400 clamp(12px, 1vw, 15px)/1.3 var(--shelf-font-family);
+  --shelf-compact-track-spacing: -.012em;
+  --shelf-track-meta-size: 12px;
+  --shelf-genre-font: 600 clamp(14px, 1.15vw, 19px)/1.4 var(--shelf-font-family);
+  --shelf-genre-spacing: -.6px;
 }
 
+@media(max-width:700px) {
+  html[data-visual-variant='shelf'] { --shelf-track-meta-size:10px; }
+}
 html[data-visual-variant='shelf'] body,
 html[data-visual-variant='shelf'] body :where(*) {
   font-family: var(--shelf-font-family) !important;

@@ -1,3 +1,9 @@
+export function archiveDesktopContentTop(searchBottom: number, headingBottom: number, playlistModesBottom?: number) {
+  return playlistModesBottom === undefined
+    ? Math.ceil(Math.max(searchBottom, headingBottom)) + 14
+    : playlistModesBottom - 6;
+}
+
 export function frameMeasurement(measure: () => void) {
   let frame: number | null = null;
   return {

@@ -8,7 +8,7 @@ import './mini-player-layout-motion.css';
 export function PlayerChrome({ lang }: { lang: SiteLang }) {
   const pathname = usePathname();
 
-  if (pathname === '/player') {
+  if (pathname === '/player' || pathname === '/dj') {
     return null;
   }
 

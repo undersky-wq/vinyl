@@ -13,7 +13,8 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
   const [aboutSearch, setAboutSearch] = useState<string | null>(null);
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const about = pathname === '/about';
-  const supported = about || ['/', '/mixes', '/tracks', '/favorites', '/playlists'].includes(pathname)
+  const dj = pathname === '/dj';
+  const supported = about || dj || ['/', '/mixes', '/tracks', '/favorites', '/playlists'].includes(pathname)
     || /^\/(mixes|tracks)\/[^/]+$/.test(pathname);
   const props = registration?.props;
   const search = about ? aboutSearch ?? props?.search ?? '' : props?.search ?? '';
@@ -34,16 +35,23 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
   const goSearch = () => leaveAbout(`/?search=${encodeURIComponent(search)}&layout=${props?.activeLayout ?? 'shelf'}`);
   const returnToArchive = (layout = props?.activeLayout) => {
     const url = new URL(registration?.href ?? '/', location.origin);
-    if (layout) url.searchParams.set('layout', layout);
+    if (layout) {
+      if (url.pathname === '/dj') url.pathname = '/';
+      url.searchParams.set('layout', layout);
+    }
     leaveAbout(url.pathname + url.search + url.hash);
   };
 
   return <ArchiveHeaderContext.Provider value={register}>
     {children}
-    {supported && <div className="archive-chrome" data-about={about || undefined}>
+    {supported && <div className="archive-chrome" data-about={about || undefined} data-dj={dj || undefined}>
       <ArchivePageHeaderView
         lang={lang} search={search} searchStatus={about ? undefined : props?.searchStatus}
-        activeLayout={props?.activeLayout ?? null}
+        activeLayout={dj ? null : props?.activeLayout ?? null}
+        djActive={dj}
+        djPlaylistId={props?.djPlaylistId}
+        djStyles={props?.djStyles}
+        showDj={pathname==='/' && props?.showDj}
         onSearchChange={about ? setAboutSearch : props?.onSearchChange ?? setAboutSearch}
         onSearchSubmit={about ? goSearch : props?.onSearchSubmit}
         onHome={about ? () => returnToArchive() : props?.onHome ?? (() => router.push('/'))}
