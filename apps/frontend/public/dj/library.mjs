@@ -231,7 +231,9 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     button.disabled=true;
     try{
       if(!track.file){
-        const response=await fetch(item.audioUrl,{signal:request.signal});
+        const source=item.audioFileId?'/api/audio/dj-track/'+encodeURIComponent(item.audioFileId)+
+          (item.audioRevision?'?'+new URLSearchParams({revision:item.audioRevision}):''):item.audioUrl;
+        const response=await fetch(source,{signal:request.signal});
         if(!response.ok)throw Error('audio download failed');
         const blob=await response.blob();
         track.file=new File([blob],item.title+'.audio',{type:blob.type});

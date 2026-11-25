@@ -4,23 +4,52 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   Param,
   Post,
+  Query,
+  Req,
+  Res,
   UploadedFile,
   UseInterceptors,
   UseGuards,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import type { Request, Response } from 'express';
+import { pipeline } from 'node:stream/promises';
 import { AudioService } from './audio.service';
 import { UploadAudioBodyDto } from './dto/upload-audio.dto';
-import { AdminGuard } from '../auth/auth.guards';
+import { AdminGuard, AuthGuard } from '../auth/auth.guards';
 
 const MAX_AUDIO_UPLOAD_BYTES = 500 * 1024 * 1024;
 
 @Controller('audio')
 export class AudioController {
   constructor(private readonly audioService: AudioService) {}
+
+  @Get('dj-track/:audioFileId')
+  @UseGuards(AuthGuard)
+  @Header('Cache-Control', 'private, no-store')
+  async streamDjTrack(
+    @Param('audioFileId') audioFileId: string,
+    @Query('revision') revision: string | undefined,
+    @Req() request: Request,
+    @Res() response: Response,
+  ) {
+    const { stream, mimeType } = await this.audioService.openDjTrack(audioFileId, revision);
+    response.setHeader('Content-Type', mimeType);
+    if (request.method === 'HEAD' || response.destroyed) {
+      stream.destroy();
+      if (!response.destroyed) response.end();
+      return;
+    }
+    try {
+      await pipeline(stream, response);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ERR_STREAM_PREMATURE_CLOSE') throw error;
+    }
+  }
 
   @Post('upload')
   @UseGuards(AdminGuard)

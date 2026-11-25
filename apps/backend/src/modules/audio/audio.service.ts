@@ -1,4 +1,4 @@
-import { BadGatewayException, BadRequestException, ConflictException, HttpException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ConflictException, HttpException, Injectable, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
 import { execFile } from 'node:child_process';
@@ -87,6 +87,29 @@ export class AudioService {
     private readonly storageService: StorageService,
     private readonly configService: ConfigService,
   ) {}
+
+  async openDjTrack(audioFileId: string, revision?: string) {
+    const audio = await this.prisma.audioFile.findUnique({
+      where: { id: audioFileId },
+      select: { storageKey: true, normalizedStorageKey: true, mimeType: true, normalizedMimeType: true, updatedAt: true },
+    });
+    if (!audio) throw new NotFoundException('Audio file unavailable');
+    if (revision && audio.updatedAt.toISOString() !== revision) {
+      throw new ConflictException('Audio file has changed');
+    }
+    const bucket = this.configService.get<string>('SELECTEL_S3_BUCKET_AUDIO') || 'audio';
+    try {
+      const stream = await this.storageService.openDownload(bucket, audio.normalizedStorageKey || audio.storageKey);
+      const mimeType = audio.normalizedStorageKey ? audio.normalizedMimeType || 'audio/mpeg' : audio.mimeType;
+      return { stream, mimeType };
+    } catch (error) {
+      const cause = error as NodeJS.ErrnoException & { $metadata?: { httpStatusCode?: number } };
+      if (cause.code === 'ENOENT' || cause.$metadata?.httpStatusCode === 404) {
+        throw new NotFoundException('Audio file unavailable');
+      }
+      throw new BadGatewayException('Audio storage unavailable');
+    }
+  }
 
   private formatDuration(seconds: number) {
     const totalSeconds = Math.max(0, Math.round(seconds));
