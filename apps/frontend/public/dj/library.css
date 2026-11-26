@@ -2,9 +2,12 @@
   font-weight:600;
 }
 
-.vinyl-dj-tracklist .playlist-track.is-playing .playlist-track__name {
-  text-decoration:underline;
-  text-underline-offset:.2em;
+.vinyl-dj-tracklist .playlist-track.is-loaded {
+  position:relative;
+}
+.vinyl-dj-tracklist .playlist-track.is-loaded::after {
+  content:'';position:absolute;inset:auto 0 0;height:1px;
+  background:var(--shelf-web-ink,#111);pointer-events:none;
 }
 
 .vinyl-dj-tracklist .playlist-track__actions button[data-deck].active {

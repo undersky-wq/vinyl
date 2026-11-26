@@ -28,19 +28,19 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
   let batch=null;
   const rowsByFile=new WeakMap();
   const requests=new Map();
-  const playbackListeners=new AbortController();
+  const deckListeners=new AbortController();
   const waveTargets=Object.values(decks).map(deck=>[deck,deck.ui('wave').parentElement]);
 
   function canReorder(){return !sort&&!selectedKeys.length&&!saving;}
-  function reflectPlayback(track){
+  function reflectDeckAssignments(track){
     if(!track)return;
-    let playing=false;
+    let inDeck=false;
     for(const deck of Object.values(decks)){
       const loaded=rowsByFile.get(deck.currentFile())===track;
       track.row.querySelector('[data-deck="'+deck.id+'"]').classList.toggle('active',loaded);
-      playing ||= loaded&&!deck.audio.paused&&!deck.audio.ended;
+      inDeck ||= loaded;
     }
-    track.row.classList.toggle('is-playing',playing);
+    track.row.classList.toggle('is-loaded',inDeck);
   }
   function renderAnalysis(track){
     const {analysis,bpm,key}=track;
@@ -366,15 +366,12 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       void loadCatalogTrack(track,deck,button);
     };
     let previous;
-    const onPlayback=()=>{
+    deck.audio.addEventListener('loadedmetadata',()=>{
       const current=rowsByFile.get(deck.currentFile());
-      if(previous!==current)reflectPlayback(previous);
-      reflectPlayback(current);
+      if(previous!==current)reflectDeckAssignments(previous);
+      reflectDeckAssignments(current);
       previous=current;
-    };
-    for(const event of ['loadedmetadata','play','pause','ended','error']){
-      deck.audio.addEventListener(event,onPlayback,{signal:playbackListeners.signal});
-    }
+    },{signal:deckListeners.signal});
     deck.ui('files').hidden=true;
     deck.root.querySelector('label[for="'+deck.ui('files').id+'"]').hidden=true;
     deck.ui('queue').hidden=true;
@@ -388,6 +385,6 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       sort=nextSort;selectedKeys=keys;
       refreshList();rows.scrollTop=0;
     },
-    dispose(){disposed=true;batch?.abort();playbackListeners.abort();endDrag();for(const request of requests.values())request.abort();},
+    dispose(){disposed=true;batch?.abort();deckListeners.abort();endDrag();for(const request of requests.values())request.abort();},
   };
 }
