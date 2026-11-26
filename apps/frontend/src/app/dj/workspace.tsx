@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { usePaperSearch } from '../../components/paper-section-shell';
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
@@ -168,12 +169,27 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       </button>;
     })}</div>
   </>;
+  const playlistLabel = ru ? 'Плейлисты' : 'Playlists';
+  const playlistChoices = <>
+    {playlists.isLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
+    {playlists.playlists.map(item => <Link key={item.id} href={'/dj?playlist=' + encodeURIComponent(item.id)}
+      scroll={false} aria-current={item.id === playlist ? 'page' : undefined}>
+      {item.name} <sup>{item.items.length}</sup>
+    </Link>)}
+  </>;
   return <div className="vinyl-dj-workspace">
     {!playlist && styles.length > 0 && <>
       <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
       <details className="vinyl-dj-mobile-genres">
         <summary>{ru ? 'Жанры' : 'Genres'}{selectedStyles.length > 0 && ` · ${selectedStyles.length}`}</summary>
         <div className="paper-styles">{genreChoices}</div>
+      </details>
+    </>}
+    {playlist && <>
+      <nav className="vinyl-dj-playlists vinyl-dj-playlist-links" aria-label={playlistLabel}>{playlistChoices}</nav>
+      <details className="vinyl-dj-mobile-genres">
+        <summary>{playlistLabel}</summary>
+        <nav className="vinyl-dj-playlist-links" aria-label={playlistLabel}>{playlistChoices}</nav>
       </details>
     </>}
     <div className="vinyl-dj-decks" ref={host} />

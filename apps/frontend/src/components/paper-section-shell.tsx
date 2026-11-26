@@ -44,17 +44,15 @@ export function PaperSectionShell({children, section, lang, djPlaylistId}: {chil
     if (section !== 'dj' || !element) return;
     const header = document.querySelector('.archive-chrome .archive-page-header');
     const search = header?.querySelector('.paper-search');
-    const modes = header?.querySelector('.paper-layout-controls');
     const nav = element.querySelector('.vinyl-dj-navigation');
-    if (!header || !search || !modes || !nav) return;
+    if (!header || !search || !nav) return;
     const measure = () => {
       const bounds = element.getBoundingClientRect();
       const origin = bounds.top + window.scrollY;
       const grid = archiveCoverGrid(bounds.width, true);
-      const top = archiveDesktopContentTop(search.getBoundingClientRect().bottom, 0,
-        djPlaylistId ? modes.getBoundingClientRect().bottom - origin : undefined);
+      const top = archiveDesktopContentTop(search.getBoundingClientRect().bottom, 0) - origin;
       setLayoutProperties(element, {
-        '--dj-content-top': `${top - (djPlaylistId ? 0 : origin)}px`,
+        '--dj-content-top': `${top}px`,
         '--dj-header-bottom': `${header.getBoundingClientRect().bottom - origin}px`,
         '--dj-grid-left': `${grid.left}px`,
         '--dj-grid-width': `${grid.width}px`,
@@ -66,7 +64,6 @@ export function PaperSectionShell({children, section, lang, djPlaylistId}: {chil
     const observer = new ResizeObserver(measure);
     observer.observe(header);
     observer.observe(search);
-    observer.observe(modes);
     observer.observe(nav);
     window.addEventListener('resize', measure);
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };

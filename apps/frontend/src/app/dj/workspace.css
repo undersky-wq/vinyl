@@ -20,6 +20,17 @@ html[data-shelf-theme-changing] .paper-section-page--dj * { transition:none!impo
 }
 .vinyl-dj-workspace { display:flex;flex-direction:column;min-width:0;min-height:0;height:100%; }
 .vinyl-dj-mobile-genres { display:none; }
+.vinyl-dj-playlists { display:none; }
+.vinyl-dj-playlist-links {
+  overflow:auto;scrollbar-width:none;text-align:right;
+  font:var(--shelf-genre-font);letter-spacing:var(--shelf-genre-spacing);
+}
+.vinyl-dj-playlist-links > :is(a,span) {
+  display:block;padding:2px 0;color:var(--shelf-web-muted);text-decoration:none;overflow-wrap:anywhere;
+}
+.vinyl-dj-playlist-links > a:hover { color:var(--shelf-web-ink); }
+.vinyl-dj-playlist-links > a[aria-current=page] { color:var(--shelf-playlists-accent,#27874d); }
+.vinyl-dj-playlist-links sup { font-size:.65em; }
 .vinyl-dj-decks { flex:none;min-width:0; }
 .vinyl-dj-library-region {
   --dj-library-gap:12px;
@@ -91,6 +102,10 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
     max-width:min(190px,max(0px,calc(var(--dj-grid-right,10vw) - 3vw - 8px)));
   }
   .vinyl-dj-genres button { overflow-wrap:anywhere; }
+  .vinyl-dj-playlists {
+    display:block;position:absolute;right:3vw;top:44%;bottom:var(--dj-bottom-space);
+    max-width:min(22vw,max(0px,calc(var(--dj-grid-right,10vw) - 3vw - 8px)));
+  }
 }
 @media(max-width:700px) {
   html body .paper-section-page--dj { --dj-cover-size:36px; }
@@ -106,6 +121,7 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
   .vinyl-dj-mobile-genres { display:block;align-self:flex-end;margin-bottom:6px;color:var(--shelf-web-muted);font:var(--shelf-genre-font); }
   .vinyl-dj-mobile-genres summary { cursor:pointer;text-align:right; }
   .vinyl-dj-mobile-genres .paper-styles { position:static;max-width:none;max-height:145px; }
+  .vinyl-dj-mobile-genres .vinyl-dj-playlist-links { max-height:145px; }
   .vinyl-dj-tracklist { max-height:min(48dvh,520px); }
   html body .paper-section-page--dj .vinyl-dj-tracklist .playlist-track {
     grid-template-columns:var(--dj-cover-size) 14px 18px minmax(0,1fr) var(--dj-bpm-column) var(--dj-key-column) var(--dj-time-column) var(--dj-actions-column);

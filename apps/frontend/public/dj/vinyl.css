@@ -65,7 +65,8 @@ main .loop-controls:has([data-control=loop-toggle].active) .dj-choice summary {
   font:var(--shelf-compact-track-font);letter-spacing:var(--shelf-compact-track-spacing);
 }
 .wave-track-heading .deck-track-name { margin:0;color:var(--ink); }
-.deck-track-artist:not([hidden])::after { content:' — ';white-space:pre; }
+.deck-track-artist { font-weight:600; }
+.deck-track-artist:not([hidden])::after { content:' — ';white-space:pre;font-weight:400; }
 .deck { --dj-tempo-column:50px; }
 .waveform-row { grid-template-columns:minmax(0,1fr) var(--dj-tempo-column); }
 .phase-controls { grid-template-columns:max-content max-content minmax(0,1fr) var(--dj-tempo-column);gap:4px; }

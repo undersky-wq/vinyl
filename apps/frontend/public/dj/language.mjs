@@ -28,6 +28,12 @@ const labels=new Map(Object.entries({
   'Не удалось загрузить треки Vinyl':'Could not load Vinyl tracks',
   'Не удалось сохранить порядок треков.':'Could not save track order.',
   'Не удалось сохранить анализ на сервере.':'Could not save analysis to the server.',
+  'Анализировать библиотеку':'Analyze library',
+  'Остановить анализ':'Stop analysis',
+  'Анализ библиотеки уже готов.':'Library analysis is already complete.',
+  'Анализ':'Analyzing',
+  'Анализ завершён':'Analysis complete',
+  'Анализ остановлен':'Analysis stopped',
   'Войди, чтобы открыть плейлист':'Sign in to open the playlist',
   'Ошибка анализа':'Analysis failed',
   'В очереди':'Queued',
@@ -91,6 +97,8 @@ const labels=new Map(Object.entries({
 }));
 
 const dynamicLabels=[
+  [/^(Анализ|Анализ завершён|Анализ остановлен): (\d+\/\d+)(?: · не обработано: (\d+))?$/u,
+    (_,message,count,failed)=>labels.get(message)+': '+count+(failed?' · failed: '+failed:'')],
   [/^Дека ([AB])$/u,'Deck $1'],
   [/^В начало трека, дека ([AB])$/u,'Back to the start of deck $1'],
   [/^Загрузить (.+) в деку ([AB])$/u,'Load $1 to deck $2'],

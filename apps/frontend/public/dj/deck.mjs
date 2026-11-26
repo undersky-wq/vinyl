@@ -5,7 +5,7 @@ import {clampRate,effectiveRate,effectiveBpm,formatBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
 import {LoopTransport} from './loop-transport.mjs';
-import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded} from './analysis-store.mjs';
+import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES} from './analysis-store.mjs';
 import {deckAudioContext} from './audio-context.mjs';
 export function createDeck(root,id,notice){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
@@ -169,7 +169,7 @@ async function selectTrack(index,autoplay=!audio.paused){
   state.context??=deckAudioContext();
   if(autoplay && state.context.state==='suspended')state.context.resume().catch(()=>{});
   let bytes=null,decoded=null;
-  if(file.size<=100*1048576){
+  if(file.size<=MAX_ANALYSIS_BYTES){
     try{
       bytes=await file.arrayBuffer();
       if(token!==state.loadID)return;
@@ -198,7 +198,7 @@ async function selectTrack(index,autoplay=!audio.paused){
   $('bpm-original').disabled=false;
 
   // Limit waveform decoding memory for long DJ sets; playback still streams the file.
-  if(file.size>100*1048576){$('wave-placeholder').textContent='ДЛИННЫЙ ТРЕК · ПЕРЕМОТКА ДОСТУПНА';if(!state.bpm)$('bpm-status').textContent='Большой файл · введи BPM вручную';return;}
+  if(file.size>MAX_ANALYSIS_BYTES){$('wave-placeholder').textContent='ДЛИННЫЙ ТРЕК · ПЕРЕМОТКА ДОСТУПНА';if(!state.bpm)$('bpm-status').textContent='Большой файл · введи BPM вручную';return;}
   try{
     if(!decoded)throw Error('Decoder unavailable');
     syncGrid();syncAudioUI();

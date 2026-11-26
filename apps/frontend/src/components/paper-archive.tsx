@@ -613,7 +613,13 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
         return;
       }
       const modes = document.querySelector('.archive-page-header .paper-layout-controls')?.getBoundingClientRect();
-      const nextTop = archiveDesktopContentTop(search?.bottom || 88, heading?.bottom || 0, activePlaylist && stretch >= 1.85 && modes ? modes.bottom - origin : undefined);
+      const searchBottom = search?.bottom || 88;
+      const headingBottom = heading?.bottom || 0;
+      const navigationTop = archiveDesktopContentTop(searchBottom, headingBottom);
+      setLayoutProperties(element, { '--section-nav-top': `${navigationTop}px` });
+      const nextTop = activePlaylist && stretch >= 1.85 && modes
+        ? archiveDesktopContentTop(searchBottom, headingBottom, modes.bottom - origin)
+        : navigationTop;
       const nextBottom = player ? Math.ceil(viewport.height - player.top) + 8 : 84;
       setGridBounds(current => current.top === nextTop && current.bottom === nextBottom ? current : {top:nextTop,bottom:nextBottom});
     };

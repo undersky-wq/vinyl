@@ -39,7 +39,12 @@
 </section>
 </div>
 <section class="vinyl-dj-library" aria-labelledby="library-heading">
+  <link rel="stylesheet" href="/dj/library.css">
   <h2 id="library-heading" hidden>Библиотека</h2>
+  <div class="dj-library-analysis" id="library-analysis" hidden>
+    <button type="button" id="library-analyze">Анализировать библиотеку</button>
+    <span id="library-analysis-status" role="status" aria-live="polite"></span>
+  </div>
   <p id="library-empty" role="status">Загружаем коллекцию…</p>
   <div id="library-tracks" class="vinyl-dj-tracklist playlist-tracklist favorites-tracklist" role="list" aria-labelledby="library-heading"></div>
 </section>

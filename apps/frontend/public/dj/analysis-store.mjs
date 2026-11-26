@@ -64,18 +64,26 @@ export function saveCatalogAnalysis(item,result){
   try{browserStorage?.setItem(key,JSON.stringify(result));}catch{}
 }
 
-export async function analyzeDecoded(decoded,hint=null){
+export const MAX_ANALYSIS_BYTES=100*1024*1024;
+
+export async function analyzeDecoded(decoded,hint=null,signal){
+  signal?.throwIfAborted();
   const targetRate=11025;
   // Downmix and resample off the UI thread, using the audio renderer's
   // anti-aliasing filter before estimating the beat grid and musical key.
   const offline=new OfflineAudioContext(1,Math.max(1,Math.ceil(decoded.duration*targetRate)),targetRate);
   const source=offline.createBufferSource();source.buffer=decoded;source.connect(offline.destination);source.start();
   const mono=await offline.startRendering();
+  signal?.throwIfAborted();
   const samples=mono.getChannelData(0).slice();
   return new Promise((resolve,reject)=>{
-    const worker=new Worker(new URL('./bpm-worker.mjs',import.meta.url),{type:'module'}),timer=setTimeout(()=>{worker.terminate();reject(Error('Время анализа истекло'));},Math.max(30000,decoded.duration*150));
-    worker.onmessage=({data})=>{clearTimeout(timer);worker.terminate();resolve(data.result?{...data.result,source:hint?'known':data.result.bpm?'auto':'',gridManual:false}:null);};
-    worker.onerror=()=>{clearTimeout(timer);worker.terminate();reject(Error('Не удалось выполнить анализ'));};
+    const worker=new Worker(new URL('./bpm-worker.mjs',import.meta.url),{type:'module'});
+    const stop=()=>{clearTimeout(timer);worker.terminate();signal?.removeEventListener('abort',abort);};
+    const abort=()=>{stop();reject(signal.reason);};
+    const timer=setTimeout(()=>{stop();reject(Error('Время анализа истекло'));},Math.max(30000,decoded.duration*150));
+    signal?.addEventListener('abort',abort,{once:true});
+    worker.onmessage=({data})=>{stop();resolve(data.result?{...data.result,source:hint?'known':data.result.bpm?'auto':'',gridManual:false}:null);};
+    worker.onerror=()=>{stop();reject(Error('Не удалось выполнить анализ'));};
     worker.postMessage({samples,sampleRate:targetRate,hint},[samples.buffer]);
   });
 }
