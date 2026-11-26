@@ -82,8 +82,10 @@ main .loop-controls:has([data-control=loop-toggle].active) .dj-choice summary {
   height:1.1em;border:0;border-inline:1px solid var(--line);border-radius:0;background:none;
 }
 .phase-controls .phase-strip::after { content:none; }
-.wave-zoom-buttons button { width:auto;min-width:22px;background:none; }
-.wave-zoom-buttons button { display:grid;place-items:center; }
+.wave-zoom-buttons button {
+  display:grid;place-items:center;width:22px;height:22px;padding:0;border-radius:0;background:var(--surface);
+}
+main .wave-zoom-buttons button:enabled:hover { background:var(--surface); }
 .meter-segment:not(.lit) { background:var(--surface); }
 .wave-overview-row:has(>.key-field:not([hidden])) { grid-template-columns:24px minmax(0,1fr) auto; }
 .wave-overview-row>.key-field:not([hidden]) { display:grid;padding-inline:6px;border:0; }
