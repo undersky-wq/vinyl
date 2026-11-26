@@ -34,7 +34,10 @@ main button:enabled:hover,main select:enabled:hover {
 .loop-controls [data-control=loop-toggle] { display:grid;place-items:center; }
 .loop-controls [data-control=loop-toggle].active { color:var(--ink); }
 .loop-controls [data-control=loop-toggle] svg { display:block;width:14px;height:14px; }
-main .sync-controls button.active,main .loop-controls button.active,.grid-controls .snap-toggle input:checked+span {
+main .sync-controls button.active {
+  background:none;color:#8645be;color:light-dark(#7431aa,var(--player-accent,#b65cff));
+}
+main .loop-controls button.active,.grid-controls .snap-toggle input:checked+span {
   background:none;color:var(--ink);
 }
 .channel-knobs .eq-dial { background:var(--surface);border:0;box-shadow:none; }
