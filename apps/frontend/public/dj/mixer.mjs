@@ -1,6 +1,8 @@
 import {createLevelMeter} from './level-meter.mjs';
 const bands = ['high','mid','low'];
 export const EQ_KILL=-24;
+const EQ_CUT_TRAVEL=96;
+const PIXELS_PER_DB=3;
 export const eqLevel=db=>db<=EQ_KILL?0:10**(db/20);
 export function trackGain(buffer){
   if(!buffer)return 0;
@@ -63,6 +65,7 @@ export function channelStrip(deck) {
   else processing.append(knobs,meter.element);
   strip.append(processing);
   function addKnob(nameText, accessibleName, minimum, onChange) {
+    const isEq=minimum===EQ_KILL;
     const label = document.createElement('label'); label.className='eq-control';
     const name = document.createElement('span'); name.textContent=nameText;
     const dial = document.createElement('span'); dial.className='eq-dial';
@@ -72,18 +75,21 @@ export function channelStrip(deck) {
         <path class="eq-cut-arc" pathLength="1" d="M16 1.5 A14.5 14.5 0 0 0 5.747 26.253"/>
       </svg>`;
     const input = document.createElement('input');
-    input.type='range'; input.min=minimum; input.max=12; input.step=.5; input.value=0;
+    input.type='range'; input.min=minimum; input.max=12; input.step=isEq ? .25 : .5; input.value=0;
     input.setAttribute('aria-label',accessibleName+' · дека '+deck.id);
     const readout=document.createElement('output');
     let displayedValue=0;
+    // A quadratic cut gives more travel to fine adjustments near 0 dB.
+    const cutPosition=db=>-Math.sqrt(db/EQ_KILL);
     function update(value) {
       displayedValue=Math.max(minimum,Math.min(12,value));
       input.value=String(displayedValue);
       const db=Number(input.value);
       onChange(db);
       const span=displayedValue<0?-minimum:12;
-      dial.style.setProperty('--dj-eq-position',String(displayedValue/span));
-      readout.textContent=minimum===EQ_KILL&&db===EQ_KILL?'−∞':(db>0?'+':'')+db;
+      const position=isEq&&displayedValue<0?cutPosition(displayedValue):displayedValue/span;
+      dial.style.setProperty('--dj-eq-position',String(position));
+      readout.textContent=isEq&&db===EQ_KILL?'−∞':(db>0?'+':'')+db;
       input.setAttribute('aria-valuetext',readout.textContent+' dB');
     }
     let drag;
@@ -93,10 +99,16 @@ export function channelStrip(deck) {
       input.setAttribute('data-pointer-focus','');
       input.focus({preventScroll:true});
       input.setPointerCapture(e.pointerId);
-      drag={y:e.clientY,value:displayedValue};
+      const position=isEq&&displayedValue<0?cutPosition(displayedValue)*EQ_CUT_TRAVEL:displayedValue*PIXELS_PER_DB;
+      drag={y:e.clientY,position};
     };
     input.onblur=input.onkeydown=()=>input.removeAttribute('data-pointer-focus');
-    input.onpointermove=e=>{if(drag&&input.hasPointerCapture(e.pointerId))update(drag.value+(drag.y-e.clientY)/3);};
+    input.onpointermove=e=>{
+      if(!drag||!input.hasPointerCapture(e.pointerId))return;
+      const position=drag.position+drag.y-e.clientY;
+      const db=isEq&&position<0?EQ_KILL*(position/EQ_CUT_TRAVEL)**2:position/PIXELS_PER_DB;
+      update(db);
+    };
     input.onpointerup=input.onpointercancel=input.onlostpointercapture=()=>{drag=null;};
     input.oninput=()=>update(Number(input.value));
     input.ondblclick=()=>update(0);
