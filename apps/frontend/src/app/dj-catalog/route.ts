@@ -1,5 +1,5 @@
 import { cookies } from 'next/headers';
-import { getCurrentUser, getDjTrackAnalyses, getHomeReleases, getPlaylist, getPlaylistSummaries } from '../../lib/api';
+import { getCurrentUser, getDjTrackAnalyses, getHomeReleases, getPlaylist } from '../../lib/api';
 import type { DjTrackAnalysis } from '../../types';
 
 function withAnalyses<T extends { audioFileId?: string; audioRevision?: string }>(tracks: T[], analyses: DjTrackAnalysis[] | null) {
@@ -21,9 +21,8 @@ export async function GET(request: Request) {
     }
     const analysisRequest = getDjTrackAnalyses(cookie).catch(() => null);
     if (playlistId) {
-      const [playlist, playlists, analyses] = await Promise.all([
+      const [playlist, analyses] = await Promise.all([
         getPlaylist(encodeURIComponent(playlistId), cookie),
-        getPlaylistSummaries(cookie).catch(() => []),
         analysisRequest,
       ]);
       const tracks = playlist.items.map(({ track }) => {
@@ -43,14 +42,11 @@ export async function GET(request: Request) {
       return Response.json({
         tracks: withAnalyses(tracks, analyses),
         canSaveAnalysis: analyses !== null,
-        playlists: playlists.map(({ id, name }) => ({ id, name })),
-        playlist: { id: playlist.id, name: playlist.name },
       }, options);
     }
 
-    const [releases, playlists, analyses] = await Promise.all([
+    const [releases, analyses] = await Promise.all([
       getHomeReleases(undefined, cookie),
-      getPlaylistSummaries(cookie).catch(() => []),
       analysisRequest,
     ]);
     const tracks = releases.flatMap(release => release.tracks.filter(track => track.audioUrl).map(track => ({
@@ -68,7 +64,6 @@ export async function GET(request: Request) {
     return Response.json({
       tracks: withAnalyses(tracks, analyses),
       canSaveAnalysis: analyses !== null,
-      playlists: playlists.map(({ id, name }) => ({ id, name })),
     }, options);
   } catch {
     return Response.json({ error: 'Не удалось загрузить треки Vinyl' }, { ...options, status: 502 });

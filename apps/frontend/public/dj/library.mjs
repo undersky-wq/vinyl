@@ -24,18 +24,19 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
   let dragged=null;
   let dropRow=null;
   let saving=false;
+  let playlist;
+  let catalogRevision=0;
   let disposed=false;
   let batch=null;
-  const rowsByFile=new WeakMap();
+  const trackIdsByFile=new WeakMap();
   const deckListeners=new AbortController();
   const waveTargets=Object.values(decks).map(deck=>[deck,deck.ui('wave').parentElement]);
 
   function canReorder(){return !sort&&!selectedKeys.length&&!saving;}
   function reflectDeckAssignments(track){
-    if(!track)return;
     let inDeck=false;
     for(const deck of Object.values(decks)){
-      const loaded=rowsByFile.get(deck.currentFile())===track;
+      const loaded=trackIdsByFile.get(deck.currentFile())===track.item.id;
       track.row.querySelector('[data-deck="'+deck.id+'"]').classList.toggle('active',loaded);
       inDeck ||= loaded;
     }
@@ -65,8 +66,10 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       };
       track.analysis=result;
       saveCatalogAnalysis(item,result);
-      if(!disposed){
-        renderAnalysis(track);
+      const visible=tracks.find(entry=>entry.item.id===item.id&&entry.item.audioRevision===item.audioRevision);
+      if(!disposed&&visible&&(!visible.analysis||visible===track)){
+        visible.analysis=result;
+        renderAnalysis(visible);
         publishKeyValues();
         refreshList();
       }
@@ -117,11 +120,12 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     const pending=tracks.filter(track=>!track.analysis||
       (canSaveAnalysis&&!track.saved&&track.item.audioFileId&&track.item.audioRevision));
     if(!pending.length){analysisStatus.textContent='Анализ библиотеки уже готов.';return;}
-    batch=new AbortController();
-    const {signal}=batch;
+    const request=batch=new AbortController();
+    const {signal}=request;
     analyzeButton.textContent='Остановить анализ';
     let completed=0,failed=0;
     const report=message=>{
+      if(batch!==request)return;
       analysisStatus.textContent=message+': '+completed+'/'+pending.length+(failed?' · не обработано: '+failed:'');
     };
     report('Анализ');
@@ -148,10 +152,12 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         report('Анализ');
       }
     }finally{
-      batch=null;
-      if(!disposed){
-        analyzeButton.textContent='Анализировать библиотеку';
-        report(signal.aborted?'Анализ остановлен':'Анализ завершён');
+      if(batch===request){
+        if(!disposed){
+          analyzeButton.textContent='Анализировать библиотеку';
+          report(signal.aborted?'Анализ остановлен':'Анализ завершён');
+        }
+        batch=null;
       }
     }
   }
@@ -177,18 +183,19 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     tracks.splice(from,1);
     tracks.splice(destination,0,track);
     refreshList();
-    if(!saveOrder)return;
+    if(!playlist)return;
+    const revision=catalogRevision;
     saving=true;
     try{
-      await saveOrder(tracks.map(({item})=>item.id));
+      await saveOrder(playlist,tracks.map(({item})=>item.id));
     }catch{
-      if(!disposed){
+      if(!disposed&&revision===catalogRevision){
         tracks.splice(0,tracks.length,...previous);
         refreshList();
         notice('Не удалось сохранить порядок треков.');
       }
     }finally{
-      saving=false;
+      if(revision===catalogRevision)saving=false;
     }
   }
   function makeRow(item){
@@ -330,7 +337,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         const blob=stream?await new Response(stream,{headers:{'Content-Type':type}}).blob():await response.blob();
         signal.throwIfAborted();
         track.file=new File([blob],item.title+'.audio',{type:blob.type});
-        rowsByFile.set(track.file,track);
+        trackIdsByFile.set(track.file,item.id);
         return track.file;
       });
       await deck.loadFile(source,{
@@ -341,11 +348,24 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       button.disabled=false;
     }
   }
-  function showCatalog(items,savingEnabled=false){
-    canSaveAnalysis=savingEnabled;
+  function showCatalog(items,savingEnabled,nextPlaylist){
+    playlist=nextPlaylist;
+    catalogRevision++;
+    saving=false;
+    batch?.abort();
+    batch=null;
+    analyzeButton.textContent='Анализировать библиотеку';
+    analysisStatus.textContent='';
+    if(savingEnabled!==undefined)canSaveAnalysis=savingEnabled;
+    endDrag();
     rows.replaceChildren();
     tracks.length=0;
-    for(const item of items)tracks.push(makeRow(item));
+    for(const item of items){
+      const track=makeRow(item);
+      tracks.push(track);
+      reflectDeckAssignments(track);
+    }
+    rows.scrollTop=0;
     publishKeyValues();
     refreshList();
     empty.hidden=tracks.length>0;
@@ -371,9 +391,9 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     };
     let previous;
     deck.audio.addEventListener('loadedmetadata',()=>{
-      const current=rowsByFile.get(deck.currentFile());
-      if(previous!==current)reflectDeckAssignments(previous);
-      reflectDeckAssignments(current);
+      const current=trackIdsByFile.get(deck.currentFile());
+      if(previous===current)return;
+      for(const track of tracks)if(track.item.id===current||track.item.id===previous)reflectDeckAssignments(track);
       previous=current;
     },{signal:deckListeners.signal});
     deck.ui('files').hidden=true;

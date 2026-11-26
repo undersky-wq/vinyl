@@ -28,6 +28,7 @@ const labels=new Map(Object.entries({
   '1 такт':'1 bar',
   '1-я доля здесь':'set first beat',
   'Загружаем коллекцию…':'Loading collection…',
+  'Загружаем плейлист…':'Loading playlist…',
   'В этом списке нет треков с аудио.':'No playable tracks in this list.',
   'Не удалось загрузить треки Vinyl':'Could not load Vinyl tracks',
   'Не удалось сохранить порядок треков.':'Could not save track order.',

@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
-import { usePaperSearch } from '../../components/paper-section-shell';
+import { PaperSectionShell, usePaperSearch } from '../../components/paper-section-shell';
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
 import { PlaylistRailItems } from '../../components/playlist-rail-items';
 import { CollectionNavigator } from '../../components/collection-navigator';
@@ -18,6 +19,7 @@ type DjController = {
   setLanguage: (lang: SiteLang) => void;
   search: (value: string) => void;
   filterStyles: (values: string[]) => void;
+  setPlaylist: (playlist?: string) => void;
   setTrackFilter: (sort: TrackSort, keys: number[]) => void;
 };
 type LibraryNavigation = {
@@ -30,9 +32,16 @@ function readStyles() {
   return [...new Set((hash.get('styles') ?? '').split(',').filter(Boolean))].slice(0, MAX_SELECTED_STYLES);
 }
 
-export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
-  lang: SiteLang; playlist?: string; styles: [string, number][]; releaseCount: number;
-}) {
+type DjWorkspaceProps = { lang: SiteLang; styles: [string, number][]; releaseCount: number };
+
+export function DjWorkspace(props: DjWorkspaceProps) {
+  const playlist = useSearchParams().get('playlist') || undefined;
+  return <PaperSectionShell lang={props.lang} section="dj" djPlaylistId={playlist}>
+    <DjConsole {...props} playlist={playlist} />
+  </PaperSectionShell>;
+}
+
+function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & { playlist?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const libraryRegion = useRef<HTMLDivElement>(null);
   const libraryHost = useRef<HTMLDivElement>(null);
@@ -41,6 +50,7 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
   const search = usePaperSearch();
   const playlists = usePlaylists();
   const currentPlaylists = useRef(playlists);
+  const currentPlaylist = useRef(playlist);
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
   const [sort, setSort] = useState<TrackSort>(null);
   const [keys, setKeys] = useState<number[]>([]);
@@ -56,6 +66,10 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
     controller.current?.search(search);
   }, [uiLang, search]);
   useEffect(() => { setUiLang(lang); }, [lang]);
+  useEffect(() => {
+    currentPlaylist.current = playlist;
+    controller.current?.setPlaylist(playlist);
+  }, [playlist]);
 
   useEffect(() => {
     currentFilter.current = { sort, keys };
@@ -118,28 +132,29 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       root.replaceChildren(style, content);
       analysisElement.replaceChildren(analysisControls);
       libraryElement.replaceChildren(library);
-      controller.current = mountDj(root, region, playlist, {
+      controller.current = mountDj(root, region, {
         parseKey: parseHarmonicKey,
         filterByKeys: filterByHarmonicKeys,
         sortByMetadata: sortByTrackMetadata,
         onKeyValues: setKeyValues,
         onVisibleTracks: setNavigation,
-        saveOrder: playlist ? async (trackIds: string[]) => {
+        saveOrder: async (playlistId: string, trackIds: string[]) => {
           const { playlists, reorderTracks } = currentPlaylists.current;
-          const source = playlists.find(item => item.id === playlist);
+          const source = playlists.find(item => item.id === playlistId);
           if (!source) throw Error('Playlist is unavailable');
           const ids = [...source.items].sort((a, b) => a.sortOrder - b.sortOrder).map(({ track }) => track.id);
           const playable = new Set(trackIds);
           if (ids.filter(id => playable.has(id)).length !== trackIds.length) throw Error('Playlist tracks have changed');
           // Leave tracks without playable audio in their existing positions.
           let index = 0;
-          await reorderTracks(playlist, ids.map(id => playable.has(id) ? trackIds[index++] : id));
-        } : undefined,
+          await reorderTracks(playlistId, ids.map(id => playable.has(id) ? trackIds[index++] : id));
+        },
       });
       controller.current?.setLanguage(current.current.lang);
       controller.current?.search(current.current.search);
       controller.current?.filterStyles(readStyles());
       controller.current?.setTrackFilter(currentFilter.current.sort, currentFilter.current.keys);
+      controller.current?.setPlaylist(currentPlaylist.current);
     }
     void load(region, libraryElement, analysisElement).catch(() => {
       if (signal.aborted) return;
@@ -163,7 +178,7 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       libraryElement.replaceChildren();
       analysisElement.replaceChildren();
     };
-  }, [playlist]);
+  }, []);
 
   const ru = uiLang === 'ru';
   const genreChoices = <>
@@ -181,10 +196,16 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
   const playlistLabel = ru ? 'Плейлисты' : 'Playlists';
   const playlistChoices = <>
     {playlists.isLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
-    {playlists.playlists.map(item => <Link key={item.id} href={'/dj?playlist=' + encodeURIComponent(item.id)}
-      scroll={false} aria-current={item.id === playlist ? 'page' : undefined}>
-      {item.name} <sup>{item.items.length}</sup>
-    </Link>)}
+    {playlists.playlists.map(item => {
+      const href = '/dj?playlist=' + encodeURIComponent(item.id);
+      return <Link key={item.id} href={href} prefetch={false} scroll={false} aria-current={item.id === playlist ? 'page' : undefined}
+        onNavigate={event => {
+          event.preventDefault();
+          if (item.id !== playlist) window.history.pushState(null, '', href);
+        }}>
+        {item.name} <sup>{item.items.length}</sup>
+      </Link>;
+    })}
   </>;
   return <div className="vinyl-dj-workspace">
     {!playlist && styles.length > 0 && <>
@@ -196,7 +217,7 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
     </>}
     {playlist && <>
       <nav className="vinyl-dj-playlists vinyl-dj-playlist-links" aria-label={playlistLabel}>
-        <PlaylistRailItems>{playlistChoices}</PlaylistRailItems>
+        <PlaylistRailItems continuePlaylist={playlist}>{playlistChoices}</PlaylistRailItems>
       </nav>
       <details className="vinyl-dj-mobile-genres">
         <summary>{playlistLabel}</summary>

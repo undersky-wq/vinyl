@@ -10,6 +10,7 @@ import { ShelfThemeToggle } from './shelf-theme-toggle';
 import { LanguageSwitcher } from './language-switcher';
 import { ArchiveLayoutIcon } from './archive-layout-icon';
 import { ArchiveHeaderContext, archiveHeaderLocation } from './archive-header-context';
+import { rememberPlaylistRail } from './playlist-rail-items';
 import './archive-page-header.css';
 
 export type ArchiveLayout = 'shelf' | 'stack' | 'grid' | 'tracks';
@@ -67,7 +68,10 @@ export function ArchivePageHeaderView({ lang, search, onSearchChange, onSearchSu
             const label = (ru ? ['Полка','Стопка','Сетка','Треки'] : ['Shelf','Stack','Grid','Tracks'])[index];
             return <button key={layout} type="button" aria-label={label} data-site-tooltip={label} aria-pressed={activeLayout === layout} onClick={() => onLayoutChange(layout)}><ArchiveLayoutIcon layout={layout}/></button>;
           })}
-          {user && (showDj || djActive) && <Link className="archive-dj-link" href={djHref} scroll={false} onNavigate={event => { if (djActive) event.preventDefault(); }} aria-current={djActive ? 'page' : undefined} aria-label={ru ? 'Открыть DJ-режим' : 'Open DJ mode'} data-site-tooltip="DJ">
+          {user && (showDj || djActive) && <Link className="archive-dj-link" href={djHref} scroll={false} onNavigate={event => {
+            if (djActive) event.preventDefault();
+            else if (djPlaylistId) rememberPlaylistRail(djPlaylistId);
+          }} aria-current={djActive ? 'page' : undefined} aria-label={ru ? 'Открыть DJ-режим' : 'Open DJ mode'} data-site-tooltip="DJ">
             <Headphones size={22} aria-hidden="true" />
           </Link>}
         </nav>

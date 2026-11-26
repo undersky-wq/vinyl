@@ -5,7 +5,7 @@ import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
 import {connectLibrary} from './library.mjs';
 import {installDjLanguage} from './language.mjs';
 import {installDjPopups} from './popups.mjs';
-export function mountDj(root, libraryRoot, playlist, metadata){
+export function mountDj(root, libraryRoot, metadata){
 const $=id=>root.querySelector('#'+id);
 const state={noticeTimer:0,activeDeck:'A'};
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
@@ -49,9 +49,17 @@ const library=connectLibrary(libraryRoot,decks,notice,metadata);
 const language=installDjLanguage(root);
 const libraryLanguage=installDjLanguage(libraryRoot);
 const libraryStatus=libraryRoot.querySelector('#library-empty');
-const catalogRequest=new AbortController();
-async function loadCatalog(){
-  const {signal}=catalogRequest;
+let catalogRequest;
+let playlist;
+let styles=[];
+async function setPlaylist(nextPlaylist){
+  if(catalogRequest&&nextPlaylist===playlist)return;
+  catalogRequest?.abort();
+  const {signal}=catalogRequest=new AbortController();
+  playlist=nextPlaylist;
+  libraryStatus.textContent=playlist?'Загружаем плейлист…':'Загружаем коллекцию…';
+  library.showCatalog([],undefined,playlist);
+  library.filterStyles(playlist?[]:styles);
   const params=new URLSearchParams();
   if(playlist)params.set('playlist',playlist);
   try{
@@ -60,15 +68,13 @@ async function loadCatalog(){
     if(!response.ok)throw Error(data.error);
     if(signal.aborted)return;
     libraryStatus.textContent='В этом списке нет треков с аудио.';
-    library.showCatalog(data.tracks,data.canSaveAnalysis===true);
+    library.showCatalog(data.tracks,data.canSaveAnalysis===true,playlist);
   }catch(error){
     if(!signal.aborted){
       libraryStatus.textContent=error.message||'Не удалось загрузить коллекцию.';
-      library.showCatalog([]);
     }
   }
 }
-loadCatalog();
 let frame;
 function tick(now){
   for(const deck of Object.values(decks))deck.tick(now);
@@ -82,11 +88,12 @@ return {
   setLanguage(locale){language.setLanguage(locale);libraryLanguage.setLanguage(locale);},
   search:library.search,
   setTrackFilter:library.setTrackFilter,
-  filterStyles(values){if(!playlist)library.filterStyles(values);},
+  setPlaylist,
+  filterStyles(values){styles=values;if(!playlist)library.filterStyles(values);},
   dispose(){
     cancelAnimationFrame(frame);
     clearTimeout(state.noticeTimer);
-    catalogRequest.abort();
+    catalogRequest?.abort();
     layout.disconnect();
     theme.disconnect();
     disposePopups();
