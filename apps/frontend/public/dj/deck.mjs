@@ -230,6 +230,7 @@ function renderLoop(){
   }
   toggle.classList.toggle('active',!!loop);
   toggle.setAttribute('aria-pressed',String(!!loop));
+  toggle.parentElement.classList.toggle('is-looping',!!loop);
   $('loop-status').textContent=loop?state.loopBeats+' долей · '+loop.start.toFixed(2)+'–'+loop.end.toFixed(2)+' с · буферный луп, виниловый тон':'Выбери длину в долях';
   syncAudioUI();
 }

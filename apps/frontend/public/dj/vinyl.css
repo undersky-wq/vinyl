@@ -33,9 +33,9 @@ main button:enabled:hover,main select:enabled:hover {
 .play:not([data-playing]) .pause-symbol,.play[data-playing] .play-symbol { display:none; }
 .loop-controls [data-control=loop-toggle] { display:grid;place-items:center; }
 .loop-controls [data-control=loop-toggle] svg { display:block;width:14px;height:14px; }
-main .sync-controls button.active,
-main .loop-controls [data-control=loop-toggle].active,
-main .loop-controls:has([data-control=loop-toggle].active) .dj-choice summary {
+main .sync-controls button[aria-pressed=true],
+main .loop-controls [data-control=loop-toggle][aria-pressed=true],
+main .loop-controls.is-looping .dj-choice summary {
   background:none;color:#8645be;color:light-dark(#7431aa,var(--player-accent,#b65cff));
 }
 .grid-controls .snap-toggle input:checked+span {
@@ -84,9 +84,11 @@ main .loop-controls:has([data-control=loop-toggle].active) .dj-choice summary {
 }
 .phase-controls .phase-strip::after { content:none; }
 .wave-zoom-buttons button {
-  display:grid;place-items:center;width:22px;height:22px;padding:0;border-radius:0;background:var(--surface);
+  display:grid;place-items:center;width:22px;height:22px;padding:0;border-radius:0;
 }
-main .wave-zoom-buttons button:enabled:hover { background:var(--surface); }
+.wave-zoom-buttons button,main .wave-zoom-buttons button:enabled:hover {
+  background:linear-gradient(var(--display),var(--display)) center/16px 16px no-repeat;
+}
 .meter-segment:not(.lit) { background:var(--surface); }
 .wave-overview-row:has(>.key-field:not([hidden])) { grid-template-columns:24px minmax(0,1fr) auto; }
 .wave-overview-row>.key-field:not([hidden]) { display:grid;padding-inline:6px;border:0; }
