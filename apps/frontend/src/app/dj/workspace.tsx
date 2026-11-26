@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { usePaperSearch } from '../../components/paper-section-shell';
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
+import { PlaylistRailItems } from '../../components/playlist-rail-items';
 import { CollectionNavigator } from '../../components/collection-navigator';
 import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
 import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
@@ -186,7 +187,9 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       </details>
     </>}
     {playlist && <>
-      <nav className="vinyl-dj-playlists vinyl-dj-playlist-links" aria-label={playlistLabel}>{playlistChoices}</nav>
+      <nav className="vinyl-dj-playlists vinyl-dj-playlist-links" aria-label={playlistLabel}>
+        <PlaylistRailItems>{playlistChoices}</PlaylistRailItems>
+      </nav>
       <details className="vinyl-dj-mobile-genres">
         <summary>{playlistLabel}</summary>
         <nav className="vinyl-dj-playlist-links" aria-label={playlistLabel}>{playlistChoices}</nav>

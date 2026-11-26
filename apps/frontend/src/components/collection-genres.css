@@ -3,6 +3,14 @@
   max-width:190px;
   font:var(--shelf-genre-font);letter-spacing:var(--shelf-genre-spacing);
 }
+:is(.paper-playlists,.vinyl-dj-playlists){
+  --playlist-shelf-top:44%;
+  --playlist-expanded-top:clamp(
+    min(var(--playlist-shelf-top),var(--playlist-top-limit)),
+    calc(100% - var(--playlist-shelf-bottom) - var(--playlist-content-height,0px)),
+    var(--playlist-shelf-top)
+  );
+}
 .paper-styles{display:flex;flex-direction:column;align-items:flex-end}
 .paper-styles>div{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;width:100%}
 .paper-styles>div::-webkit-scrollbar{display:none}

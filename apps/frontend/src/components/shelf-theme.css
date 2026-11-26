@@ -17,7 +17,7 @@ html[data-visual-variant='shelf'][data-shelf-theme='dark'] .paper-profile-page {
 
 html[data-visual-variant='shelf'][data-shelf-theme='dark'] :is(
   .paper-brand,.paper-heading,.paper-heading span,.paper-count,.paper-sections a,.paper-sections button,.paper-mix-index button,
-  .paper-styles button,.paper-playlists a,.paper-playlists button,.paper-playlists>span,.paper-list-tracks,
+  .paper-styles button,.paper-playlists a,.paper-playlists button,.paper-playlists .playlist-rail-items>span,.paper-list-tracks,
   .paper-list-tracks button,.paper-tracklist,.paper-tracklist button,.paper-tracklist h2,.paper-tracklist p,
   .paper-page-header,.paper-page-header a,.paper-page-nav a,.paper-section-page,.paper-section-page h1,
   .paper-section-page h2,.paper-section-page h3,.paper-section-page button:not(:where(.vinyl-dj-tracklist [data-deck])),.paper-section-page a,

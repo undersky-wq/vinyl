@@ -43,6 +43,7 @@ import { shuffledShelf } from '../lib/shelf-shake';
 import { ShelfShakeControl } from './shelf-shake-control';
 import { HarmonicKey } from './harmonic-key';
 import { PlaylistTrackSort } from './playlist-track-sort';
+import { PlaylistRailItems } from './playlist-rail-items';
 import { filterByHarmonicKeys,sortByTrackMetadata,type TrackSort } from '../lib/harmonic-key';
 import { animateShelfShuffle } from '../lib/animate-shelf-shuffle';
 import { useShelfDesignSettings } from '../lib/shelf-design-settings';
@@ -1920,9 +1921,11 @@ style={{ '--position': p, '--stack-hover-offset': `calc(var(--stack-size) * ${st
       }}
     />
     <nav id="paper-playlists-panel" className="paper-playlists" aria-label="Playlists" data-open={showPlaylists} aria-hidden={!showPlaylists} inert={!showPlaylists}>
-      {playlistsLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
-      {playlists.map(p => <button key={p.id} aria-pressed={activePlaylist === p.id} onClick={() => selectPlaylist(p.id)}>{p.name} <sup>{p.items.length}</sup></button>)}
-      {!playlistsLoading && !playlists.length && <Link href={user ? '/playlists?manage=1' : '/profile'}>{user ? (ru ? 'Создать плейлист ↗' : 'Create playlist ↗') : (ru ? 'Войти для плейлистов ↗' : 'Sign in for playlists ↗')}</Link>}
+      <PlaylistRailItems>
+        {playlistsLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
+        {playlists.map(p => <button key={p.id} aria-pressed={activePlaylist === p.id} onClick={() => selectPlaylist(p.id)}>{p.name} <sup>{p.items.length}</sup></button>)}
+        {!playlistsLoading && !playlists.length && <Link href={user ? '/playlists?manage=1' : '/profile'}>{user ? (ru ? 'Создать плейлист ↗' : 'Create playlist ↗') : (ru ? 'Войти для плейлистов ↗' : 'Sign in for playlists ↗')}</Link>}
+      </PlaylistRailItems>
     </nav>
     {mixesMode && !showPlaylists && !activePlaylist ? <nav className="paper-mix-index" aria-label={originalsMode ? (ru ? 'Список треков' : 'Track list') : (ru ? 'Список миксов' : 'Mix list')}>
       {releases.map((mix,index) => <button key={mix.id} aria-pressed={hovered===index} onClick={() => {
