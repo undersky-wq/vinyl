@@ -36,7 +36,7 @@ main button:enabled:hover,main select:enabled:hover {
 main .sync-controls button[aria-pressed=true],
 main .loop-controls [data-control=loop-toggle][aria-pressed=true],
 main .loop-controls.is-looping .dj-choice summary {
-  background:none;color:#8645be;color:light-dark(#7431aa,var(--player-accent,#b65cff));
+  background:none;color:var(--dj-accent,#7431aa);
 }
 .grid-controls .snap-toggle input:checked+span {
   background:none;color:var(--ink);

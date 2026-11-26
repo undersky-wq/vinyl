@@ -11,8 +11,7 @@
 }
 
 .vinyl-dj-tracklist .playlist-track__actions button[data-deck].active {
-  color:#8645be;
-  color:light-dark(#7431aa,var(--player-accent,#b65cff));
+  color:var(--dj-accent,#7431aa);
 }
 
 .vinyl-dj-library .dj-library-analysis:not([hidden]) {
