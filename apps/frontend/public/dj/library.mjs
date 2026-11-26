@@ -239,7 +239,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         track.file=new File([blob],item.title+'.audio',{type:blob.type});
       }
       if(!request.signal.aborted)await deck.loadFile(track.file,{
-        ...item,analysis:track.analysis,formatKey:value=>parseKey(value)?.label??value,
+        ...item,analysis:track.analysis,parseKey,
         onAnalysis:result=>rememberAnalysis(track,result),
       });
     }catch{

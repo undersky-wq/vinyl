@@ -87,8 +87,10 @@ function setBpm(value,source){
 function showMusicalKey(value){
   state.musicalKey=value??null;
   const label=$('musical-key');
-  const formatted=value&&trackMetadata.get(currentFile())?.formatKey?.(value);
-  label.textContent=value?'≈ '+(formatted??value):'—';
+  const key=value&&trackMetadata.get(currentFile())?.parseKey?.(value);
+  label.textContent=key?.label??value??'—';
+  label.style.setProperty('--harmonic-key-light',key?.light??'');
+  label.style.setProperty('--harmonic-key-dark',key?.dark??'');
   label.parentElement.hidden=!value;
 }
 function applyAnalysis(value){
