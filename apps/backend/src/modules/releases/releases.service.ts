@@ -34,18 +34,23 @@ export class ReleasesService {
     return { favorites, plays: Number(plays[0].count), copies: Number(copies[0].count), downloads: Number(downloads[0].count) };
   }
 
-  async openMusicDownload(releaseId: string, trackId: string, userId: string, count = true) {
+  async openMusicDownload(releaseId: string, trackId: string, userId: string, { count, allowCollectionTracks }: {
+    count: boolean;
+    allowCollectionTracks: boolean;
+  }) {
     if (!userId) throw new ForbiddenException('Authentication required for download');
     const track = await this.prisma.track.findFirst({
-      where: { id: trackId, releaseId, release: { OR: [{ isMix: true }, { isOriginal: true }] } },
-      include: { audioFiles: { orderBy: { createdAt: 'asc' }, take: 1 }, release: { select: { artist: true } } },
+      where: { id: trackId, releaseId, ...(allowCollectionTracks ? {} : { release: { OR: [{ isMix: true }, { isOriginal: true }] } }) },
+      include: { audioFiles: { orderBy: { createdAt: 'asc' }, take: 1 }, release: { select: { artist: true, isMix: true, isOriginal: true } } },
     });
     const audio = track?.audioFiles[0];
     if (!track || !audio) throw new NotFoundException('Music audio unavailable');
     const key = audio.normalizedStorageKey || audio.storageKey;
     const stream = await this.storageService.openDownload(this.configService.get<string>('SELECTEL_S3_BUCKET_AUDIO') || 'audio', key);
     try {
-      if (count) await this.prisma.$executeRaw`INSERT INTO "MusicDownload" ("releaseId", "userId") VALUES (${releaseId}, ${userId}) ON CONFLICT DO NOTHING`;
+      if (count && (track.release.isMix || track.release.isOriginal)) {
+        await this.prisma.$executeRaw`INSERT INTO "MusicDownload" ("releaseId", "userId") VALUES (${releaseId}, ${userId}) ON CONFLICT DO NOTHING`;
+      }
     } catch (error) { stream.destroy(); throw error; }
     const extension = key.match(/\.[a-zA-Z0-9]{1,8}$/)?.[0] || '.mp3';
     const filename = sanitizeFilename(`${track.release.artist} - ${track.title}`).slice(0, 150) || 'Music';

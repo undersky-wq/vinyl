@@ -242,6 +242,7 @@ export type ProfileStats = {
 };
 
 export type AuthSettings = {
+  adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;
   shelfSpinEnabled?: boolean;
@@ -255,6 +256,7 @@ export type AuthSettings = {
 export type SiteDesign = 'classic' | 'shelf';
 
 export type SiteSettings = {
+  adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;
   shelfSpinEnabled?: boolean;

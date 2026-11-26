@@ -6,14 +6,14 @@ import { useAuth } from '../providers/auth-provider';
 import type { SiteLang } from '../lib/language';
 import './download-music.css';
 
-export function DownloadMusic({ releaseId, trackId, count = 0, lang }: { releaseId: string; trackId: string; count?: number; lang: SiteLang }) {
-  const { user } = useAuth();
+export function DownloadMusic({ releaseId, trackId, count = 0, lang, adminOnly = false }: { releaseId: string; trackId: string; count?: number; lang: SiteLang; adminOnly?: boolean }) {
+  const { user, canDownloadTracks } = useAuth();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; if (timer.current) clearTimeout(timer.current); }; }, []);
-  if (!user) return null;
+  if (!user || (adminOnly && !canDownloadTracks)) return null;
   const label = lang === 'ru' ? 'Скачать' : 'Download';
   async function download() {
     if (pending) return;

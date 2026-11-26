@@ -17,6 +17,7 @@ import {
 } from '@nestjs/common';
 import { AnyFilesInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
+import { UserRole } from '@prisma/client';
 import { AdminGuard, AuthGuard } from '../auth/auth.guards';
 import { AuthService } from '../auth/auth.service';
 import { CreateReleaseTrackDto } from './dto/create-release-track.dto';
@@ -130,7 +131,11 @@ export class ReleasesController {
   @Get(':id/tracks/:trackId/download')
   @UseGuards(AuthGuard)
   async downloadMusic(@Param('id') id: string, @Param('trackId') trackId: string, @Req() request: any, @Res() response: Response) {
-    const file = await this.releasesService.openMusicDownload(id, trackId, request.user.id, request.method !== 'HEAD');
+    const allowCollectionTracks = request.user.role === UserRole.ADMIN && await this.authService.areAdminTrackDownloadsEnabled();
+    const file = await this.releasesService.openMusicDownload(id, trackId, request.user.id, {
+      count: request.method !== 'HEAD',
+      allowCollectionTracks,
+    });
     response.setHeader('Content-Type', file.mimeType || 'application/octet-stream');
     response.setHeader('Content-Disposition', `attachment; filename="music${file.filename.match(/\.[a-zA-Z0-9]+$/)?.[0] || '.mp3'}"; filename*=UTF-8''${encodeURIComponent(file.filename).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16))}`);
     response.setHeader('Cache-Control', 'private, no-store');

@@ -11,7 +11,17 @@
 </div>
 <div class="panel-top"><span><i class="dot"></i> DECK A</span><span id="play-state">ОЖИДАНИЕ ТРЕКА</span></div>
 <div class="track"><div class="track-info"><div class="track-metadata"><span class="key-field">KEY <output id="musical-key" aria-label="Тональность трека">—</output></span><span id="track-detail">MP3 · WAV · OGG · M4A</span></div><label class="file-button" for="files">＋ Выбрать треки</label><input id="files" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple><button id="demo" class="text-button">Послушать демо</button></div></div>
-<div class="wave-toolbar"><span>WAVEFORM</span><span class="spectrum-legend"><i>Низ</i><i>Середина</i><i>Верх</i></span><button id="zoom-out" aria-label="Уменьшить волну">−</button><input id="zoom" aria-label="Масштаб волны" type="range" min="1" max="6" value="3"><button id="zoom-in" aria-label="Увеличить волну">+</button><output id="zoom-value">16 долей</output></div><div class="wave-area"><canvas id="wave" aria-label="Волна трека"></canvas><div class="wave-placeholder" id="wave-placeholder">ЗАГРУЗИ ТРЕК ДЛЯ WAVEFORM</div></div>
+<div class="wave-toolbar"><span>WAVEFORM</span><span class="spectrum-legend"><i>Низ</i><i>Середина</i><i>Верх</i></span><button id="zoom-out" aria-label="Уменьшить волну">−</button><input id="zoom" aria-label="Масштаб волны" type="range" min="1" max="6" value="3"><button id="zoom-in" aria-label="Увеличить волну">+</button><output id="zoom-value">16 долей</output></div>
+<div class="wave-area">
+  <canvas id="wave" aria-label="Волна трека"></canvas>
+  <div class="wave-placeholder" id="wave-placeholder">ЗАГРУЗИ ТРЕК ДЛЯ WAVEFORM</div>
+  <div class="wave-loading" id="wave-loading" hidden>
+    <div class="wave-loading-readout">
+      <div class="wave-loading-caption"><span id="wave-loading-stage" role="status"></span><span id="wave-loading-amount" aria-hidden="true"></span></div>
+      <div class="wave-loading-bar" id="wave-loading-bar" role="progressbar" aria-label="Загрузка трека"></div>
+    </div>
+  </div>
+</div>
 <canvas class="overview" id="overview" aria-label="Обзор всего трека"></canvas><div class="grid-editor" aria-label="Сетка и привязка"><div class="grid-controls"><label class="snap-toggle"><input id="snap" type="checkbox"><span>snap</span></label><select id="snap-size" aria-label="Привязка перемотки"><option value="1">1 доля</option><option value="4">1 такт</option></select><button id="grid-here" disabled>1-я доля здесь</button><button id="grid-left" aria-label="Сдвинуть сетку влево" disabled>← 10 мс</button><button id="grid-right" aria-label="Сдвинуть сетку вправо" disabled>10 мс →</button></div><p class="grid-status" id="grid-status">Сетка появится после анализа BPM</p></div>
 <div class="loop-controls">
   <label for="loop-size">LOOP · доли</label>

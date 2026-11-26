@@ -6,6 +6,7 @@ import { CoverImage } from './cover-image';
 import { CoverRotation } from './cover-rotation';
 import { getBackCoverUrl, getSecondFrontCoverUrl, isBackSidePosition, vinylDisc } from '../lib/release-images';
 import { FavoriteButton, TrackPlaylistMenu } from './track-actions';
+import { DownloadMusic } from './download-music';
 import { normalizeDurationLabel } from '../lib/time';
 import { trackArtist } from '../lib/track-artist';
 import type { HomeRelease } from '../types';
@@ -56,7 +57,7 @@ export function MiniReleasePreview({track,lang,onClose}:{track:PlayerTrack;lang:
           if(index>=0){playQueue(queue,index);return;}
           const tracks=release.tracks.filter(candidate=>candidate.audioUrl).map(candidate=>({...candidate,artist:trackArtist(candidate,release.artist),coverUrl:release.coverMediumStorageUrl || track.coverUrl,releaseId:release.id,isPublic:release.isMix,isOriginal:release.isOriginal,playbackSource:track.playbackSource}));
           playQueue(tracks.map(candidate=>({...candidate,waveformData:candidate.waveformData || []})),tracks.findIndex(candidate=>candidate.id===item.id));
-        }}><small>{item.position || '—'}</small><span>{item.title}</span></button><span className="paper-track-actions"><FavoriteButton trackId={item.id} lang={lang}/><TrackPlaylistMenu trackId={item.id} lang={lang}/></span><time>{normalizeDurationLabel(item.durationRaw,item.durationSec,'—')}</time></li>)}</ol>
+        }}><small>{item.position || '—'}</small><span>{item.title}</span></button><span className="paper-track-actions"><FavoriteButton trackId={item.id} lang={lang}/><TrackPlaylistMenu trackId={item.id} lang={lang}/>{item.audioUrl && <DownloadMusic releaseId={release.id} trackId={item.id} lang={lang} adminOnly/>}</span><time>{normalizeDurationLabel(item.durationRaw,item.durationSec,'—')}</time></li>)}</ol>
         <p className="paper-release-styles">{release?.styles.join(' · ')}</p>
       </aside>
     </section>

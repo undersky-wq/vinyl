@@ -1,5 +1,5 @@
 // Compact stereo waveform. Store an amplitude and three band energies per bin.
-export async function waveformBands(buffer, stillCurrent = () => true) {
+export async function waveformBands(buffer, stillCurrent = () => true, reportProgress) {
   const channels = Array.from({length: buffer.numberOfChannels}, (_, i) => buffer.getChannelData(i));
   const count = Math.max(1, Math.ceil(buffer.duration * 200));
   const peaks = new Uint8Array(count * 4);
@@ -26,6 +26,7 @@ export async function waveformBands(buffer, stillCurrent = () => true) {
     peaks[at+2] = Math.min(255, Math.sqrt(middle) * scale);
     peaks[at+3] = Math.min(255, Math.sqrt(high) * scale);
     if (bin % 2048 === 2047) {
+      reportProgress?.(Math.floor(100 * (bin + 1) / count));
       await new Promise(resolve => setTimeout(resolve, 0));
       if (!stillCurrent()) return null;
     }

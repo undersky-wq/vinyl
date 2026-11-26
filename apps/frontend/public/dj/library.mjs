@@ -27,7 +27,6 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
   let disposed=false;
   let batch=null;
   const rowsByFile=new WeakMap();
-  const requests=new Map();
   const deckListeners=new AbortController();
   const waveTargets=Object.values(decks).map(deck=>[deck,deck.ui('wave').parentElement]);
 
@@ -312,29 +311,34 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     });
   }
   async function loadCatalogTrack(track,deck,button){
-    const {item}=track;
-    requests.get(deck.id)?.abort();
-    const request=new AbortController();
-    requests.set(deck.id,request);
+    if(button.disabled)return;
     button.disabled=true;
     try{
-      if(!track.file){
-        const response=await fetchAudio(item,request.signal);
-        const blob=await response.blob();
+      const {item}=track;
+      const source=track.file??(async (signal,report)=>{
+        const response=await fetchAudio(item,signal);
+        const total=response.headers.get('Content-Encoding')?0:Number(response.headers.get('Content-Length'));
+        const type=response.headers.get('Content-Type')||'application/octet-stream';
+        let received=0;
+        const stream=response.body?.pipeThrough(new TransformStream({
+          transform(chunk,controller){
+            received+=chunk.byteLength;
+            report(received,total);
+            controller.enqueue(chunk);
+          },
+        }));
+        const blob=stream?await new Response(stream,{headers:{'Content-Type':type}}).blob():await response.blob();
+        signal.throwIfAborted();
         track.file=new File([blob],item.title+'.audio',{type:blob.type});
-      }
-      if(!request.signal.aborted){
         rowsByFile.set(track.file,track);
-        await deck.loadFile(track.file,{
-          ...item,analysis:track.analysis,parseKey,
-          onAnalysis:result=>rememberAnalysis(track,result),
-        });
-      }
-    }catch{
-      if(!request.signal.aborted)notice('Не удалось загрузить аудио: '+item.title);
+        return track.file;
+      });
+      await deck.loadFile(source,{
+        ...item,analysis:track.analysis,parseKey,
+        onAnalysis:result=>rememberAnalysis(track,result),
+      });
     }finally{
       button.disabled=false;
-      if(requests.get(deck.id)===request)requests.delete(deck.id);
     }
   }
   function showCatalog(items,savingEnabled=false){
@@ -385,6 +389,6 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       sort=nextSort;selectedKeys=keys;
       refreshList();rows.scrollTop=0;
     },
-    dispose(){disposed=true;batch?.abort();deckListeners.abort();endDrag();for(const request of requests.values())request.abort();},
+    dispose(){disposed=true;batch?.abort();deckListeners.abort();endDrag();},
   };
 }

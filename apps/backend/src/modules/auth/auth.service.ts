@@ -87,7 +87,7 @@ export class AuthService {
   }
 
   async getAuthSettings() {
-    const [registrationSetting, designSetting, playbackSetting, guestMixSetting,waveSetting,spinSetting,shuffleSetting,sensitivitySetting] = await Promise.all([
+    const [registrationSetting, designSetting, playbackSetting, guestMixSetting,waveSetting,spinSetting,shuffleSetting,sensitivitySetting,adminTrackDownloadsEnabled] = await Promise.all([
       this.prisma.appSetting.findUnique({ where: { key: REGISTRATION_INVITE_REQUIRED_SETTING } }),
       this.prisma.appSetting.findUnique({ where: { key: SITE_DESIGN_SETTING } }),
       this.prisma.appSetting.findUnique({ where: { key: 'playbackRequiresRegistration' } }),
@@ -96,18 +96,25 @@ export class AuthService {
       this.prisma.appSetting.findUnique({ where: { key: 'shelfSpinEnabled' } }),
       this.prisma.appSetting.findUnique({ where: { key: 'shelfShuffleEnabled' } }),
       this.prisma.appSetting.findUnique({ where: { key: 'shelfShakeSensitivity' } }),
+      this.areAdminTrackDownloadsEnabled(),
     ]);
 
     return {
       registrationInviteRequired: registrationSetting?.value === true,
       playbackRequiresRegistration: playbackSetting?.value !== false,
       allowGuestMixPlayback: guestMixSetting?.value === true,
+      adminTrackDownloadsEnabled,
       shelfWaveEnabled:waveSetting?.value!==false,
       shelfSpinEnabled:spinSetting?.value!==false,
       shelfShuffleEnabled:shuffleSetting?.value!==false,
       shelfShakeSensitivity:typeof sensitivitySetting?.value==='number'&&Number.isInteger(sensitivitySetting.value)&&sensitivitySetting.value>=0&&sensitivitySetting.value<=100?sensitivitySetting.value:50,
       siteDesign: designSetting?.value === 'shelf' ? 'shelf' as const : 'classic' as const,
     };
+  }
+
+  async areAdminTrackDownloadsEnabled() {
+    const setting = await this.prisma.appSetting.findUnique({ where: { key: 'adminTrackDownloadsEnabled' } });
+    return setting?.value === true;
   }
 
   async passwordChangePolicy(userId: string) {
@@ -145,7 +152,7 @@ export class AuthService {
 
   async getSiteSettings() {
     const settings = await this.getAuthSettings();
-    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity };
+    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, adminTrackDownloadsEnabled: settings.adminTrackDownloadsEnabled, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity };
   }
 
   async updateAuthSettings(input: {
@@ -156,6 +163,7 @@ export class AuthService {
     registrationInviteRequired?: boolean;
     playbackRequiresRegistration?: boolean;
     allowGuestMixPlayback?: boolean;
+    adminTrackDownloadsEnabled?: boolean;
     siteDesign?: 'classic' | 'shelf';
   }) {
     if (typeof input.registrationInviteRequired === 'boolean') {
@@ -195,7 +203,7 @@ export class AuthService {
       });
     }
 
-    for(const key of ['shelfWaveEnabled','shelfSpinEnabled','shelfShuffleEnabled'] as const){
+    for(const key of ['shelfWaveEnabled','shelfSpinEnabled','shelfShuffleEnabled','adminTrackDownloadsEnabled'] as const){
       const value=input[key];
       if(typeof value==='boolean')await this.prisma.appSetting.upsert({where:{key},create:{key,value},update:{value}});
     }

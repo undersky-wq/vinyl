@@ -115,6 +115,10 @@ export class UpdateAuthSettingsDto {
 
   @IsOptional()
   @IsBoolean()
+  adminTrackDownloadsEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   playbackRequiresRegistration?: boolean;
 
   @IsOptional()

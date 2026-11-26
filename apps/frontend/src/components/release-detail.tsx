@@ -27,6 +27,7 @@ import { Release, TimelineComment } from '../types';
 import { CoverArtwork } from './cover-artwork';
 import { isReleaseAudioComplete, rememberReleaseAudioStatus } from '../lib/release-audio';
 import { FavoriteButton, TrackPlaylistMenu } from './track-actions';
+import { DownloadMusic } from './download-music';
 import { CopyMusicLink } from './copy-music-link';
 import { SquareCoverEditor } from './square-cover-input';
 import { TrackUploadButton } from './track-upload-button';
@@ -1491,6 +1492,7 @@ export function ReleaseDetail({ release, lang }: ReleaseDetailProps) {
                     <div className="track-row__quick-actions">
                       <FavoriteButton trackId={track.id} lang={lang} />
                       <TrackPlaylistMenu trackId={track.id} lang={lang} />
+                      <DownloadMusic releaseId={release.id} trackId={track.id} lang={lang} adminOnly />
                     </div>
                   ) : null}
 

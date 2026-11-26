@@ -13,12 +13,68 @@ const $=name=>controls.get(name);
 const media=document.createElement('audio');media.preload='metadata';media.dataset.deck=id;root.append(media);
 const audio=new LoopTransport(media);
 let syncEngine;
+let activeLoad;
 const trackMetadata=new WeakMap();
-function loadFile(file,metadata){
-  if(metadata)trackMetadata.set(file,metadata);
-  let index=state.tracks.indexOf(file);
-  if(index<0){index=state.tracks.length;state.tracks.push(file);}
-  return selectTrack(index);
+function showLoadProgress(percent,amount=''){
+  const bar=$('wave-loading-bar');
+  if(percent===null)bar.removeAttribute('aria-valuenow');
+  else bar.setAttribute('aria-valuenow',String(percent));
+  bar.style.setProperty('--wave-loading-progress',String((percent??0)/100));
+  const label=$('wave-loading-amount');
+  const text=percent===null?amount:percent+'%';
+  if(label.textContent!==text)label.textContent=text;
+}
+function showLoadStage(label,percent=null){
+  showLoadProgress(percent);
+  $('wave-loading').hidden=false;
+  $('wave-loading-stage').textContent=label;
+}
+async function loadFile(source,metadata,autoplay){
+  activeLoad?.abort();
+  const request=activeLoad=new AbortController();
+  const {signal}=request;
+  state.pendingTrack=0;
+  $('bpm-original').disabled=state.index<0;
+  try{
+    let file=source;
+    if(typeof source==='function'){
+      showLoadStage('Загружаем аудио…');
+      const formatSize=new Intl.NumberFormat(document.documentElement.lang||undefined,{
+        style:'unit',unit:'megabyte',unitDisplay:'short',maximumFractionDigits:1,
+      });
+      file=await source(signal,(received,total)=>{
+        if(signal.aborted)return;
+        if(total>0)showLoadProgress(Math.min(100,Math.floor(100*received/total)));
+        else showLoadProgress(null,formatSize.format(received/1e6));
+      });
+    }
+    signal.throwIfAborted();
+    if(metadata)trackMetadata.set(file,metadata);
+    let index=state.tracks.indexOf(file);
+    if(index<0){index=state.tracks.length;state.tracks.push(file);}
+    showLoadStage('Готовим трек…');
+    await prepareTrack(index,autoplay??!audio.paused,signal);
+  }catch{
+    if(!signal.aborted){
+      if(state.index<0){
+        $('wave-placeholder').hidden=false;
+        $('wave-placeholder').textContent='Не удалось загрузить трек';
+      }
+      notice(metadata?.title?'Не удалось загрузить аудио: '+metadata.title:'Не удалось загрузить трек');
+    }
+  }finally{
+    if(activeLoad===request){
+      activeLoad=null;
+      state.pendingTrack=0;
+      $('bpm-original').disabled=state.index<0;
+      $('wave-loading').hidden=true;
+      refreshSpeed();
+    }
+  }
+}
+function selectTrack(index,autoplay){
+  const file=state.tracks[index];
+  if(file)return loadFile(file,undefined,autoplay);
 }
 function currentFile(){return state.tracks[state.index];}
 function showTrackIdentity(file){
@@ -158,25 +214,24 @@ async function play(){if(state.pendingTrack)state.nextPlaying=true;if(state.hold
 function pause(){if(state.pendingTrack)state.nextPlaying=false;state.resumeAfterHold=false;audio.pause();syncTransport();}
 async function toggle(){if(state.holding){state.resumeAfterHold=!state.resumeAfterHold;return;}if(audio.paused)await play();else pause();}
 function renderQueue(){const list=$('queue');list.replaceChildren();state.tracks.forEach((file,i)=>{const li=document.createElement('li');li.classList.toggle('active',i===state.index);const button=document.createElement('button'),number=document.createElement('span'),title=document.createElement('strong');number.textContent=String(i+1).padStart(2,'0');title.textContent=file.name;button.append(number,title);button.onclick=()=>selectTrack(i);if(i===state.index)button.setAttribute('aria-current','true');li.append(button);list.append(li);});$('queue-count').textContent=state.tracks.length+' в очереди';$('previous').disabled=state.index<=0;$('next').disabled=state.index>=state.tracks.length-1;}
-async function selectTrack(index,autoplay=!audio.paused){
-  const file=state.tracks[index];if(!file)return;
+async function prepareTrack(index,autoplay,signal){
+  const file=state.tracks[index];
   const metadata=trackMetadata.get(file);
   const token=++state.loadID;
   const previousURL=state.objectURL;
   state.pendingTrack=token;state.nextPlaying=autoplay;
-  $('bpm-original').disabled=true;$('bpm-original').value='';
-  $('bpm-status').textContent='Загружаем '+file.name+'…';refreshSpeed();
+  $('bpm-original').disabled=true;refreshSpeed();
   state.context??=deckAudioContext();
   if(autoplay && state.context.state==='suspended')state.context.resume().catch(()=>{});
   let bytes=null,decoded=null;
   if(file.size<=MAX_ANALYSIS_BYTES){
     try{
       bytes=await file.arrayBuffer();
-      if(token!==state.loadID)return;
+      if(signal.aborted)return;
       decoded=await state.context.decodeAudioData(bytes.slice(0));
     }catch{/* Unsupported decoders can still fall back to the media element. */}
   }
-  if(token!==state.loadID)return;
+  if(signal.aborted)return;
   const startPlaying=state.nextPlaying;
   state.pendingTrack=0;
   cancelHold();state.trackKey=null;state.loop=null;state.offset=0;state.gridManual=false;
@@ -194,19 +249,22 @@ async function selectTrack(index,autoplay=!audio.paused){
   renderLoop();
   showTrackIdentity(file);
   if(metadata?.analysis)applyAnalysis(metadata.analysis);
-  $('track-detail').textContent=(file.size/1048576).toFixed(1)+' МБ · локальный файл';$('play').disabled=false;$('stop').disabled=false;$('seek').disabled=!decoded;$('seek').value=0;$('elapsed').textContent='00:00';$('duration').textContent=format(audio.duration);$('wave-placeholder').hidden=false;$('wave-placeholder').textContent='СТРОИМ ВОЛНУ ТРЕКА…';renderQueue();syncTransport();drawWave();
+  $('track-detail').textContent=(file.size/1048576).toFixed(1)+' МБ · локальный файл';$('play').disabled=false;$('stop').disabled=false;$('seek').disabled=!decoded;$('seek').value=0;$('elapsed').textContent='00:00';$('duration').textContent=format(audio.duration);renderQueue();syncTransport();drawWave();
   $('bpm-original').disabled=false;
 
   // Limit waveform decoding memory for long DJ sets; playback still streams the file.
-  if(file.size>MAX_ANALYSIS_BYTES){$('wave-placeholder').textContent='ДЛИННЫЙ ТРЕК · ПЕРЕМОТКА ДОСТУПНА';if(!state.bpm)$('bpm-status').textContent='Большой файл · введи BPM вручную';return;}
+  if(file.size>MAX_ANALYSIS_BYTES){$('wave-placeholder').hidden=false;$('wave-placeholder').textContent='ДЛИННЫЙ ТРЕК · ПЕРЕМОТКА ДОСТУПНА';if(!state.bpm)$('bpm-status').textContent='Большой файл · введи BPM вручную';return;}
   try{
     if(!decoded)throw Error('Decoder unavailable');
     syncGrid();syncAudioUI();
     analyzeBpm(decoded,token,bytes,metadata);
-    const peaks=await waveformBands(decoded,()=>token===state.loadID);
+    showLoadStage('Строим волну…',0);
+    const peaks=await waveformBands(decoded,()=>token===state.loadID,percent=>{
+      if(!signal.aborted)showLoadProgress(percent);
+    });
     if(!peaks||token!==state.loadID)return;
     state.peaks=peaks;$('wave-placeholder').hidden=true;drawWave();
-  }catch{if(token===state.loadID){$('wave-placeholder').textContent='ВОЛНА НЕДОСТУПНА · ПОПРОБУЙ ВОСПРОИЗВЕДЕНИЕ';if(!decoded&&!state.bpm)$('bpm-status').textContent='Не удалось декодировать трек · введи BPM вручную';}}
+  }catch{if(token===state.loadID){$('wave-placeholder').hidden=false;$('wave-placeholder').textContent='ВОЛНА НЕДОСТУПНА · ПОПРОБУЙ ВОСПРОИЗВЕДЕНИЕ';if(!decoded&&!state.bpm)$('bpm-status').textContent='Не удалось декодировать трек · введи BPM вручную';}}
 }
 function syncGrid(){
   const usable=state.bpm>0&&Number.isFinite(audio.duration);
@@ -369,7 +427,7 @@ $('seek').oninput=e=>{if(Number.isFinite(audio.duration))jumpTo(Number(e.target.
 audio.addEventListener('loadedmetadata',()=>{$('duration').textContent=format(audio.duration);$('seek').disabled=!Number.isFinite(audio.duration);syncGrid();});
 audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=format(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;});
 for(const event of ['play','pause','ended'])audio.addEventListener(event,syncTransport);
-audio.addEventListener('ended',()=>{if(!state.pendingTrack&&state.index+1<state.tracks.length)selectTrack(state.index+1,true);});
+audio.addEventListener('ended',()=>{if(!activeLoad&&state.index+1<state.tracks.length)selectTrack(state.index+1,true);});
 audio.addEventListener('error',()=>{if(state.index>=0){$('play-state').textContent='ОШИБКА ФАЙЛА';notice('Браузер не смог открыть этот аудиофайл. Выбери другой файл, например MP3 или WAV.');}});
 
 for(const [label,step] of [['−',-.25],['+',.25]]){
@@ -387,6 +445,6 @@ for(const [name,factor]of [['bpm-half',.5],['bpm-double',2]])$(name).onclick=()=
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
 setVolume(.7);setRate(1);setBpm(null,'');drawWave();
 return {id,root,audio,loadFile,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
-getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!state.pendingTrack,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
-dispose(){++state.loadID;state.index=-1;cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
+getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
+dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
 }

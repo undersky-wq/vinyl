@@ -84,6 +84,9 @@ export function ProfileScreen({
   const [isSavingPlayback, setIsSavingPlayback] = useState(false);
   const [allowGuestMixPlayback, setAllowGuestMixPlayback] = useState(authSettings?.allowGuestMixPlayback ?? false);
   const [isSavingGuestMixPlayback, setIsSavingGuestMixPlayback] = useState(false);
+  const [adminTrackDownloadsEnabled, setAdminTrackDownloadsEnabled] = useState(authSettings?.adminTrackDownloadsEnabled ?? false);
+  const [isSavingTrackDownloads, setIsSavingTrackDownloads] = useState(false);
+  const trackDownloadsLabel = lang === 'ru' ? 'Скачивание треков администратором' : 'Allow admins to download tracks';
   const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(
     activeUser.avatarStorageUrl || null,
   );
@@ -210,6 +213,18 @@ export function ProfileScreen({
     } catch {
       setStatus(lang === 'ru' ? 'Не удалось сохранить доступ к миксам.' : 'Failed to save mix playback setting.');
     } finally { setIsSavingGuestMixPlayback(false); }
+  }
+
+  async function handleTrackDownloadsToggle() {
+    setIsSavingTrackDownloads(true);
+    try {
+      const settings = await updateAuthSettings({ adminTrackDownloadsEnabled: !adminTrackDownloadsEnabled });
+      setAdminTrackDownloadsEnabled(settings.adminTrackDownloadsEnabled === true);
+      setStatus(lang === 'ru' ? 'Настройка скачивания сохранена.' : 'Download setting saved.');
+      router.refresh();
+    } catch {
+      setStatus(lang === 'ru' ? 'Не удалось сохранить настройку скачивания.' : 'Failed to save download setting.');
+    } finally { setIsSavingTrackDownloads(false); }
   }
 
   async function handleAvatar(event: ChangeEvent<HTMLInputElement>) {
@@ -463,6 +478,7 @@ export function ProfileScreen({
               <h2>{lang==='ru'?'Доступ к музыке':'Music access'}</h2>
               <ProfileToggle checked={playbackRequiresRegistration} label={lang==='ru'?'Треки только для зарегистрированных':'Playback requires registration'} onChange={handlePlaybackToggle} disabled={isSavingPlayback}>{lang==='ru'?'Треки только для зарегистрированных':'Playback requires registration'}</ProfileToggle>
               <ProfileToggle checked={allowGuestMixPlayback} label={lang==='ru'?'Миксы без регистрации':'Mixes without registration'} onChange={handleGuestMixPlaybackToggle} disabled={isSavingGuestMixPlayback}>{lang==='ru'?'Миксы без регистрации':'Mixes without registration'}</ProfileToggle>
+              <ProfileToggle checked={adminTrackDownloadsEnabled} label={trackDownloadsLabel} onChange={handleTrackDownloadsToggle} disabled={isSavingTrackDownloads}>{trackDownloadsLabel}</ProfileToggle>
             </section>
             <section hidden={adminSection!=='design'} aria-label={lang==='ru'?'Настройки дизайна сайта':'Site design settings'}><ShelfDesignSettings ru={lang==='ru'}/></section>
             <section hidden={adminSection!=='maintenance'} aria-label={lang==='ru'?'Обслуживание медиатеки':'Library maintenance'}>

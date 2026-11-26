@@ -12,6 +12,7 @@ import { trackArtist } from '../lib/track-artist';
 import { useAuth } from '../providers/auth-provider';
 import { usePlaylists } from '../providers/playlists-provider';
 import { FavoriteButton, TrackPlaylistMenu } from './track-actions';
+import { DownloadMusic } from './download-music';
 import { Heart, Library, ListMusic, Disc3, AudioLines, Plus, Rotate3D, ChevronDown, Eye } from 'lucide-react';
 import { matchesReleaseSearch, matchesReleaseIdentity, parseReleaseIdentityQuery, releaseSearchInput, releaseIdentityFilterFromParams, writeReleaseIdentityFilter, sameReleaseIdentityFilter, type ReleaseIdentityFilter } from '../lib/release-identity-search';
 import { MobileCollectionPicker, type MobileCollectionSection } from './mobile-collection-picker';
@@ -1276,10 +1277,11 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
     catch {setOrderStatus(ru ? 'Не удалось сохранить порядок. Попробуйте снова.' : 'Could not save order. Try again.');}
     finally {setSavingOrder(false);}
   }
-  function trackActions(id: string) {
+  function trackActions(releaseId: string, { id, audioUrl }: HomeRelease['tracks'][number]) {
     return <div className="paper-track-actions" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
       <FavoriteButton trackId={id} lang={uiLang} alwaysVisible />
       <TrackPlaylistMenu trackId={id} lang={uiLang} portal />
+      {audioUrl && <DownloadMusic releaseId={releaseId} trackId={id} lang={uiLang} adminOnly />}
     </div>;
   }
   // Keep the complete queue, but mount only covers close to the viewport.
@@ -1859,7 +1861,7 @@ style={{ '--position': p, '--stack-hover-offset': `calc(var(--stack-size) * ${st
           <button className="paper-track-play" disabled={!t.audioUrl} onClick={() => play(t.id,r)}>{mixesMode ? null : <small>{isTrackCollection ? i + 1 : t.position || '—'}</small>}<span className={isTrackCollection?'paper-track-primary':undefined}>{isTrackCollection ? <><span className="paper-track-primary-line"><b>{r.artist}</b><em>{t.title}</em></span>{activePlaylist && <span className="paper-release-styles paper-compact-genres" aria-label={ru ? 'Стили релиза' : 'Release styles'}>{r.styles.length ? r.styles.map((style,index) => [index > 0 ? ' · ' : null,<em key={style} className={`paper-release-style${activeStyles.includes(style) ? ' is-active' : ''}`}>{style}</em>]) : (ru ? 'Стиль не указан' : 'Style unavailable')}</span>}</> : t.title}</span>{isTrackCollection && <span className="paper-track-release">{r.title}</span>}</button>
           {!mixesMode && <span className="paper-track-bpm" data-site-tooltip="BPM">{t.bpm ?? '—'}</span>}
           {(activePlaylist || (!mixesMode && !favoritesMode)) && <HarmonicKey className="paper-track-key" tooltip="Key" value={t.key}/>}
-          {trackActions(t.id)}<time>{normalizeDurationLabel(t.durationRaw,t.durationSec,'—')}</time>
+          {trackActions(r.id,t)}<time>{normalizeDurationLabel(t.durationRaw,t.durationSec,'—')}</time>
         </div>)}
         {!r.tracks.length && <p>{r.tracksLoaded === false ? (detailErrors[r.id] ? <button onClick={() => setDetailErrors(current => ({...current,[r.id]:false}))}>{ru ? 'Повторить загрузку' : 'Retry loading'}</button> : (ru ? 'Загрузка треков…' : 'Loading tracks…')) : (ru ? 'Треклист недоступен' : 'Tracklist unavailable')}</p>}
         {!isTrackCollection && !mixesMode && <p className="paper-release-styles" aria-label={ru ? 'Стили релиза' : 'Release styles'}>{r.styles.length ? r.styles.map((style, index) => [index > 0 ? ' · ' : null, <button type="button" key={style} className={`paper-release-style${activeStyles.includes(style) ? ' is-active' : ''}`} aria-pressed={activeStyles.includes(style)} disabled={activeStyles.length >= MAX_SELECTED_STYLES && !activeStyles.includes(style)} onClick={event=>{event.stopPropagation();filterByStyle(style);}}>{style}</button>]) : (ru ? 'Стиль не указан' : 'Style unavailable')}</p>}
@@ -1895,7 +1897,7 @@ style={{ '--position': p, '--stack-hover-offset': `calc(var(--stack-size) * ${st
     {release && (expanded || stackMode) && <aside className={`paper-tracklist${stackMode && !expanded ? ' is-stack-preview' : ''}`} aria-label={`${expanded ? 'Tracks' : 'Release'}: ${release.title}`} key={release.id}>
       {release.isMix ? <><p>{release.artist} <ShelfReleaseYear id={release.id} year={release.year} lang={uiLang} editable={expanded}/></p><h2 className="paper-release-heading"><span>{release.title}</span>{coverFlipControl}</h2></> : <><h2 className="paper-release-heading"><span>{release.artist}</span>{coverFlipControl}</h2><p>{release.title} <ShelfReleaseYear id={release.id} year={release.year} lang={uiLang} editable={expanded}/></p></>}
       {expanded && <>
-      <ol>{release.tracks.map((t, i) => <li key={t.id} className={`paper-track-line${currentTrack?.id === t.id ? ' is-playing' : ''}`} style={{ '--line-delay': `${.48 + Math.min(i, 12) * .065}s` } as CSSProperties}><button className="paper-track-play" disabled={!t.audioUrl} onClick={() => play(t.id)} aria-label={`${currentTrack?.id === t.id && isPlaying ? 'Pause' : 'Play'}: ${t.title}`}>{mixesMode ? null : <small>{t.position?.trim() || '—'}</small>}<span>{t.title}</span></button>{trackActions(t.id)}<time>{normalizeDurationLabel(t.durationRaw,t.durationSec,'—')}</time></li>)}</ol>
+      <ol>{release.tracks.map((t, i) => <li key={t.id} className={`paper-track-line${currentTrack?.id === t.id ? ' is-playing' : ''}`} style={{ '--line-delay': `${.48 + Math.min(i, 12) * .065}s` } as CSSProperties}><button className="paper-track-play" disabled={!t.audioUrl} onClick={() => play(t.id)} aria-label={`${currentTrack?.id === t.id && isPlaying ? 'Pause' : 'Play'}: ${t.title}`}>{mixesMode ? null : <small>{t.position?.trim() || '—'}</small>}<span>{t.title}</span></button>{trackActions(release.id,t)}<time>{normalizeDurationLabel(t.durationRaw,t.durationSec,'—')}</time></li>)}</ol>
       {!release.tracks.length && <p>{release.tracksLoaded === false ? (detailErrors[release.id] ? <button onClick={() => setDetailErrors(current => ({...current,[release.id]:false}))}>{ru ? 'Повторить загрузку' : 'Retry loading'}</button> : (ru ? 'Загрузка треков…' : 'Loading tracks…')) : (ru ? 'Треклист недоступен' : 'Tracklist unavailable')}</p>}
       <p className="paper-release-styles" style={{ animationDelay: `${.55 + Math.min(release.tracks.length, 12) * .065}s` }} aria-label="Release styles">{release.styles.length ? release.styles.map((style, index) => [index > 0 ? ' · ' : null, <em key={style} className={`paper-release-style${activeStyles.includes(style) ? ' is-active' : ''}`}>{style}</em>]) : (ru ? 'Стиль не указан' : 'Style unavailable')}</p>
       </>}
