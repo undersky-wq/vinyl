@@ -1,8 +1,9 @@
-.paper-styles{
+.paper-styles,.paper-playlists{
   position:absolute;right:3%;top:44%;bottom:165px;z-index:100001;
-  display:flex;flex-direction:column;align-items:flex-end;max-width:190px;
+  max-width:190px;
   font:var(--shelf-genre-font);letter-spacing:var(--shelf-genre-spacing);
 }
+.paper-styles{display:flex;flex-direction:column;align-items:flex-end}
 .paper-styles>div{position:relative;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;width:100%}
 .paper-styles>div::-webkit-scrollbar{display:none}
 .paper-styles button{
