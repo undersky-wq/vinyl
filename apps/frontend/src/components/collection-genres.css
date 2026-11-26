@@ -3,6 +3,10 @@
   max-width:190px;
   font:var(--shelf-genre-font);letter-spacing:var(--shelf-genre-spacing);
 }
+:is(.paper-playlists,.vinyl-dj-playlist-links){--playlist-entry-muted:#aaa}
+html[data-visual-variant='shelf'][data-shelf-theme='dark'] :is(.paper-playlists,.vinyl-dj-playlist-links){
+  --playlist-entry-muted:var(--shelf-web-muted);
+}
 :is(.paper-playlists,.vinyl-dj-playlists){
   --playlist-shelf-top:44%;
   --playlist-expanded-top:clamp(

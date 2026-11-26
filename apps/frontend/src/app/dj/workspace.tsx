@@ -34,7 +34,9 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
   lang: SiteLang; playlist?: string; styles: [string, number][]; releaseCount: number;
 }) {
   const host = useRef<HTMLDivElement>(null);
+  const libraryRegion = useRef<HTMLDivElement>(null);
   const libraryHost = useRef<HTMLDivElement>(null);
+  const analysisHost = useRef<HTMLDivElement>(null);
   const controller = useRef<DjController | null>(null);
   const search = usePaperSearch();
   const playlists = usePlaylists();
@@ -87,14 +89,16 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
 
   useEffect(() => {
     const element = host.current;
+    const region = libraryRegion.current;
     const libraryElement = libraryHost.current;
-    if (!element || !libraryElement) return;
+    const analysisElement = analysisHost.current;
+    if (!element || !region || !libraryElement || !analysisElement) return;
     const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const moduleUrl = '/dj/app.mjs';
-    async function load(libraryElement: HTMLDivElement) {
+    async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file, { signal });
         if (!response.ok) throw Error('DJ asset could not be loaded');
@@ -105,14 +109,16 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       const documentWithTemplate = new DOMParser().parseFromString(markup, 'text/html');
       const content = documentWithTemplate.querySelector('main');
       const library = content?.querySelector('.vinyl-dj-library');
-      if (!content || !library) throw Error('DJ template missing');
+      const analysisControls = library?.querySelector('#library-analysis');
+      if (!content || !library || !analysisControls) throw Error('DJ template missing');
       const style = document.createElement('style');
       style.textContent = (consoleCss + '\n' + themeCss)
         .replaceAll(':root', ':host')
         .replace(/\bbody\b(?![\w-])/g, 'main');
       root.replaceChildren(style, content);
+      analysisElement.replaceChildren(analysisControls);
       libraryElement.replaceChildren(library);
-      controller.current = mountDj(root, library, playlist, {
+      controller.current = mountDj(root, region, playlist, {
         parseKey: parseHarmonicKey,
         filterByKeys: filterByHarmonicKeys,
         sortByMetadata: sortByTrackMetadata,
@@ -135,9 +141,10 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       controller.current?.filterStyles(readStyles());
       controller.current?.setTrackFilter(currentFilter.current.sort, currentFilter.current.keys);
     }
-    void load(libraryElement).catch(() => {
+    void load(region, libraryElement, analysisElement).catch(() => {
       if (signal.aborted) return;
       libraryElement.replaceChildren();
+      analysisElement.replaceChildren();
       root.textContent = current.current.lang === 'ru' ? 'Не удалось открыть DJ-пульт.' : 'Could not load the DJ workspace.';
     });
     const onLanguage = (event: Event) => {
@@ -154,6 +161,7 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       controller.current = null;
       root.replaceChildren();
       libraryElement.replaceChildren();
+      analysisElement.replaceChildren();
     };
   }, [playlist]);
 
@@ -196,10 +204,10 @@ export function DjWorkspace({ lang, playlist, styles, releaseCount }: {
       </details>
     </>}
     <div className="vinyl-dj-decks" ref={host} />
-    <div className="vinyl-dj-library-region">
+    <div className="vinyl-dj-library-region" ref={libraryRegion}>
       <div className="vinyl-dj-library-filters">
         <PlaylistTrackSort ru={ru} sort={sort} onChange={setSort}
-          selectedKeys={keys} onKeysChange={setKeys} keyValues={keyValues} />
+          selectedKeys={keys} onKeysChange={setKeys} keyValues={keyValues} leading={<div ref={analysisHost} />} />
       </div>
       <div className="vinyl-dj-library-list">
         <div className="vinyl-dj-library-host" ref={libraryHost} />

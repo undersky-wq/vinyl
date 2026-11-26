@@ -13,17 +13,3 @@
 .vinyl-dj-tracklist .playlist-track__actions button[data-deck].active {
   color:var(--dj-accent,#7431aa);
 }
-
-.vinyl-dj-library .dj-library-analysis:not([hidden]) {
-  display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-bottom:4px;
-}
-.vinyl-dj-library .dj-library-analysis button {
-  border:0;background:none;padding:3px 0;color:var(--shelf-web-muted);cursor:pointer;
-  font:var(--shelf-compact-track-font);
-}
-.vinyl-dj-library .dj-library-analysis button:hover {
-  color:var(--shelf-web-ink);
-}
-.vinyl-dj-library .dj-library-analysis [role=status] {
-  margin:0;font-size:var(--shelf-track-meta-size);font-variant-numeric:tabular-nums;
-}

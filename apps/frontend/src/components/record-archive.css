@@ -353,7 +353,7 @@ html body .paper-track-menu-popup .muted{color:#777;font:13px Arial}
 .paper-track-primary b::after{content:' — '}
 @media(max-width:700px){.paper-list-tracks.is-compact-track{right:6vw}.paper-list-tracks .paper-track-release{display:none}}
 .paper-playlists{overflow:auto;overscroll-behavior:contain;scrollbar-width:none;text-align:right}
-.paper-playlists .playlist-rail-items > :is(button,a,span){display:block;width:100%;border:0;padding:2px 0;background:none;color:#aaa;text-align:right;font:inherit;letter-spacing:inherit;text-decoration:none;cursor:pointer}
+.paper-playlists .playlist-rail-items > :is(button,a,span){display:block;width:100%;border:0;padding:2px 0;background:none;color:var(--playlist-entry-muted);text-align:right;font:inherit;letter-spacing:inherit;text-decoration:none;cursor:pointer}
 .paper-playlists button:hover,.paper-playlists a:hover{color:#111}
 .paper-playlists button[aria-pressed=true]{color:#111}
 .paper-playlists sup{font-size:.65em}
