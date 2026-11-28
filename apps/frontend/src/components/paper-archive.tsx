@@ -110,6 +110,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
   const sourceFocus = routeParams.get('focusTrack');
   const sourceRelease = routeParams.get('focusRelease');
   const sourcePlaylist = routeParams.get('playlist');
+  const playlistsView = routeParams.get('view') === 'playlists';
   const sourceSearch = routeParams.get('search') || '';
   const sourceArtist = routeParams.get('artist') || '';
   const sourceLabel = routeParams.get('label') || '';
@@ -636,7 +637,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
     const row = stage.current?.querySelector('.paper-row');
     if (row) row.scrollTop = gridMix >= 1 ? gridPan * (1-listMix) + listPan * listMix : 0;
   }, [gridMix, gridPan, listMix, listPan]);
-  function selectPlaylist(id: string | null) {
+  function selectPlaylist(id: string | null, animate = true) {
     setPlaylistSort(null);
     setPlaylistKeys(null);
     clearIdentityFilter();
@@ -651,7 +652,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
     setPlaylistTransition(Boolean(id));
     pendingReveal.current = null;
     setFiltering(true); setSelected(null); setExpanded(false); setHovered(null);
-    filterTimer.current = setTimeout(() => {
+    const applySelection = () => {
       activeStylesRef.current = []; setActiveStyles([]); replaceStyleHash([]);
       setActivePlaylist(id); setSearch(''); setAppliedSearch('');
       setStackSpread(false); setStackTransitioning(false);
@@ -667,7 +668,12 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
       if (transport.current) transport.current.style.transform = 'none';
       setFiltering(false);
       setPlaylistTransition(false);
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240);
+    };
+    if (animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      filterTimer.current = setTimeout(applySelection, 240);
+    } else {
+      applySelection();
+    }
   }
   function navigateSection(path: string, section: MobileCollectionSection) {
     setPendingSection(section);
@@ -853,29 +859,22 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
     };
   }, [stackMode, expanded, release?.id]);
   useEffect(() => {
-    if (initialRouteApplied.current) return;
+    if (initialRouteApplied.current || sourceFocus) return;
     if (favoritesMode || mixesMode) {
       initialRouteApplied.current = true;
-      selectPlaylist(null);
+      selectPlaylist(null, false);
       return;
     }
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('view') === 'playlists') {
-      setShowPlaylists(true);
-      if (playlists[0]) {
-        initialRouteApplied.current = true;
-        selectPlaylist(playlists[0].id);
-        return;
-      }
-    }
-    const playlistId = params.get('playlist');
-    if (playlistId && playlists.some(playlist => playlist.id === playlistId)) {
+    const requestedPlaylist = playlists.find(playlist => playlist.id === sourcePlaylist);
+    const playlist = requestedPlaylist ?? (playlistsView ? playlists[0] : undefined);
+    if (playlistsView || requestedPlaylist) setShowPlaylists(true);
+    if (playlist) {
       initialRouteApplied.current = true;
-      selectPlaylist(playlistId);
-    } else if ((!playlistId && !playlistsLoading) || (playlistId && !user && !playlistsLoading)) {
+      selectPlaylist(playlist.id, false);
+    } else if ((!sourcePlaylist && !playlistsLoading) || (sourcePlaylist && !user && !playlistsLoading)) {
       initialRouteApplied.current = true;
     }
-  }, [favoritesMode, mixesMode, playlists, playlistsLoading, user]);
+  }, [favoritesMode, mixesMode, playlists, playlistsLoading, playlistsView, sourceFocus, sourcePlaylist, user]);
   function applySourceFocus(target: URL) {
     const trackId=target.searchParams.get('focusTrack');
     const playlistId=target.searchParams.get('playlist');
