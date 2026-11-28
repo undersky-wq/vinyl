@@ -98,12 +98,13 @@ main .dj-recorder button { display:grid;place-items:center;width:22px;height:22p
   overflow:hidden;border:0;border-radius:0;background:var(--surface);
 }
 .track-art-slot img { width:100%;height:100%;object-fit:cover; }
-.wave-track-heading .deck-track-name,.phase-controls .sync-controls button,
+.wave-track-heading .deck-track-name,.wave-track-tempo summary output,.phase-controls .sync-controls button,
 .wave-playback-row :is(button,select),.grid-editor .grid-controls :is(button,select,.snap-toggle span),.dj-choice summary {
   font:var(--shelf-compact-track-font);letter-spacing:var(--shelf-compact-track-spacing);
 }
 .wave-track-heading .deck-track-name { margin:0;color:var(--ink); }
-.deck-track-artist { font-weight:600; }
+.deck-track-artist,.wave-track-tempo summary output { font-weight:600; }
+.wave-track-tempo summary .tempo-detail { font-weight:400;font-variant-numeric:tabular-nums; }
 .deck-track-artist:not([hidden])::after { content:' — ';white-space:pre;font-weight:400; }
 .deck { --dj-tempo-column:50px; }
 .waveform-row { grid-template-columns:minmax(0,1fr) var(--dj-tempo-column); }
