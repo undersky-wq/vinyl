@@ -45,13 +45,27 @@ const repaint=()=>Object.values(decks).forEach(d=>d.drawWave(true));
 const layout=new ResizeObserver(repaint);layout.observe(root.querySelector('.workspace'));
 const theme=new MutationObserver(repaint);
 theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-shelf-theme']});
-const library=connectLibrary(libraryRoot,decks,notice,metadata);
+const library=connectLibrary(libraryRoot,decks,notice,{
+  ...metadata,
+  refreshTrack:async (trackId,playlist,signal)=>{
+    const data=await requestCatalog(playlist,signal);
+    return data.tracks.find(track=>track.id===trackId);
+  },
+});
 const language=installDjLanguage(root);
 const libraryLanguage=installDjLanguage(libraryRoot);
 const libraryStatus=libraryRoot.querySelector('#library-empty');
 let catalogRequest;
 let playlist;
 let styles=[];
+async function requestCatalog(playlist,signal){
+  const params=new URLSearchParams();
+  if(playlist)params.set('playlist',playlist);
+  const response=await fetch('/dj-catalog?'+params,{signal});
+  const data=await response.json();
+  if(!response.ok)throw Error(data.error);
+  return data;
+}
 async function setPlaylist(nextPlaylist){
   if(catalogRequest&&nextPlaylist===playlist)return;
   catalogRequest?.abort();
@@ -60,12 +74,8 @@ async function setPlaylist(nextPlaylist){
   libraryStatus.textContent=playlist?'Загружаем плейлист…':'Загружаем коллекцию…';
   library.showCatalog([],undefined,playlist);
   library.filterStyles(playlist?[]:styles);
-  const params=new URLSearchParams();
-  if(playlist)params.set('playlist',playlist);
   try{
-    const response=await fetch('/dj-catalog?'+params,{signal});
-    const data=await response.json();
-    if(!response.ok)throw Error(data.error);
+    const data=await requestCatalog(playlist,signal);
     if(signal.aborted)return;
     libraryStatus.textContent='В этом списке нет треков с аудио.';
     library.showCatalog(data.tracks,data.canSaveAnalysis===true,playlist);

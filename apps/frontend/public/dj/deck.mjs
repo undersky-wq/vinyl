@@ -1,7 +1,7 @@
 import {waveformBands,paintSpectrum} from './spectrum.mjs';
 import {trackGain} from './mixer.mjs';
 
-import {clampRate,effectiveRate,effectiveBpm,formatBpm} from './tempo.mjs';
+import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
 import {LoopTransport} from './loop-transport.mjs';
@@ -10,6 +10,7 @@ import {deckAudioContext} from './audio-context.mjs';
 export function createDeck(root,id,notice){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
 const $=name=>controls.get(name);
+const tapButton=$('bpm-tap');
 const media=document.createElement('audio');media.preload='metadata';media.dataset.deck=id;root.append(media);
 const audio=new LoopTransport(media);
 let syncEngine;
@@ -35,6 +36,8 @@ async function loadFile(source,metadata,autoplay){
   const {signal}=request;
   state.pendingTrack=0;
   $('bpm-original').disabled=state.index<0;
+  resetTapTempo();
+  tapButton.disabled=true;
   try{
     let file=source;
     if(typeof source==='function'){
@@ -67,6 +70,7 @@ async function loadFile(source,metadata,autoplay){
       activeLoad=null;
       state.pendingTrack=0;
       $('bpm-original').disabled=state.index<0;
+      tapButton.disabled=state.index<0;
       $('wave-loading').hidden=true;
       refreshSpeed();
     }
@@ -249,6 +253,11 @@ async function prepareTrack(index,autoplay,signal){
   renderLoop();
   showTrackIdentity(file);
   if(metadata?.analysis)applyAnalysis(metadata.analysis);
+  if(!decoded&&metadata?.audioFileId&&metadata.audioRevision){
+    state.trackKey='catalog:'+metadata.audioFileId+':'+metadata.audioRevision;
+    const saved=analyses.get(state.trackKey);
+    if(saved)applyAnalysis(saved);
+  }
   $('track-detail').textContent=(file.size/1048576).toFixed(1)+' МБ · локальный файл';$('play').disabled=false;$('stop').disabled=false;$('seek').disabled=!decoded;$('seek').value=0;$('elapsed').textContent='00:00';$('duration').textContent=format(audio.duration);renderQueue();syncTransport();drawWave();
   $('bpm-original').disabled=false;
 
@@ -442,9 +451,50 @@ for(const [label,step] of [['−',-.25],['+',.25]]){
 }
 $('bpm-original').oninput=e=>{const value=Number(e.target.value);if(Number.isFinite(value)&&value>=40&&value<=300){setBpm(value,'manual');publishCorrection();}else{state.bpm=null;state.bpmSource='';$('bpm-status').textContent='Введи BPM от 40 до 300';refreshSpeed();}};
 for(const [name,factor]of [['bpm-half',.5],['bpm-double',2]])$(name).onclick=()=>{if(state.bpm&&state.bpm*factor>=40&&state.bpm*factor<=300){setBpm(state.bpm*factor,'manual');publishCorrection();}};
+const tapCount=$('bpm-tap-count');
+const tapIntervals=[];
+const tapIdle=1900;
+let lastTap=null,tapTimer;
+function resetTapTempo(){
+  clearTimeout(tapTimer);
+  tapIntervals.length=0;
+  lastTap=null;
+  tapCount.textContent='';
+}
+tapButton.onclick=event=>{
+  const playing=!audio.paused;
+  const rate=playing?audio.playbackRate:1;
+  const time=event.timeStamp;
+  const interval=lastTap?time-lastTap.time:0;
+  if(!lastTap||interval>tapIdle||lastTap.playing!==playing||Math.abs(rate-lastTap.rate)>.005)resetTapTempo();
+  if(lastTap){
+    if(interval<140)return;
+    tapIntervals.push(interval);
+    if(tapIntervals.length>8)tapIntervals.shift();
+  }
+  lastTap={time,playing,rate};
+  clearTimeout(tapTimer);
+  tapTimer=setTimeout(resetTapTempo,tapIdle);
+  if(tapIntervals.length<3){
+    tapCount.textContent=(tapIntervals.length+1)+'/4';
+    return;
+  }
+  const bpm=estimateTapBpm(tapIntervals,rate);
+  if(bpm===null){tapCount.textContent='Нажимай в ритм';return;}
+  tapCount.textContent='';
+  if(!state.bpm&&!state.gridManual&&playing&&Number.isFinite(audio.currentTime)){
+    state.offset=audio.currentTime;
+    state.gridManual=true;
+  }
+  if(state.bpm!==bpm||state.bpmSource!=='manual'){
+    setBpm(bpm,'manual');
+    publishCorrection();
+    drawWave();
+  }
+};
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
 setVolume(.7);setRate(1);setBpm(null,'');drawWave();
 return {id,root,audio,loadFile,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
 getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
-dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
+dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;resetTapTempo();cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
 }

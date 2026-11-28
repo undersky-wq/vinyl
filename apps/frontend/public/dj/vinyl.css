@@ -148,6 +148,8 @@ main .loop-controls.is-looping .dj-choice summary {
 main .dj-choice-menu button { padding:3px 8px;text-align:center;white-space:nowrap;color:var(--ink); }
 main .dj-choice-menu button[aria-pressed=true],main .dj-choice-menu button:hover { background:var(--surface); }
 .tempo-settings input,.bpm-source input { background:var(--display);border-color:var(--line); }
+.bpm-tap-count { grid-column:1/-1;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums; }
+.bpm-tap-count:empty { display:none; }
 :is(.tempo-slider-track,.channel-fader) input[type=range] {
   --fader-color:var(--ink);
   --fader-rail:color-mix(in srgb,var(--ink) 16%,transparent);

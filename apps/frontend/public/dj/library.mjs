@@ -9,7 +9,12 @@ function trackField(className,value=''){
   return field;
 }
 
-export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,saveOrder}){
+function catalogAnalysis(item){
+  const result=item.analysis??readCatalogAnalysis(item);
+  return result?{...result,source:result.bpm?'auto':'',keyAnalyzed:true}:null;
+}
+
+export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,saveOrder,refreshTrack}){
   const rows=root.querySelector('#library-tracks');
   const empty=root.querySelector('#library-empty');
   const analysisControls=root.querySelector('#library-analysis');
@@ -52,6 +57,11 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       key.dataset.harmonicKey=String(parsed.order);
       key.style.setProperty('--harmonic-key-light',parsed.light);
       key.style.setProperty('--harmonic-key-dark',parsed.dark);
+    }else{
+      key.classList.remove('harmonic-key');
+      delete key.dataset.harmonicKey;
+      key.style.removeProperty('--harmonic-key-light');
+      key.style.removeProperty('--harmonic-key-dark');
     }
   }
   function publishKeyValues(){
@@ -77,30 +87,62 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     if(disposed||!canSaveAnalysis||track.saved||!item.audioFileId||!item.audioRevision)return true;
     if(track.savePending)return track.savePending;
     const {bpm,musicalKey,offset}=track.analysis;
-    track.savePending=fetch('/api/audio/dj-analysis',{
+    const pending=fetch('/api/audio/dj-analysis',{
       method:'PUT',
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify({audioFileId:item.audioFileId,audioRevision:item.audioRevision,bpm,musicalKey,offset}),
     }).then(response=>{
       if(!response.ok)throw Error('DJ analysis could not be saved');
-      track.saved=true;
+      if(track.item===item)track.saved=true;
       return true;
     }).catch(()=>{
-      if(!quiet&&!disposed)notice('Не удалось сохранить анализ на сервере.');
+      if(!quiet&&!disposed&&track.item===item)notice('Не удалось сохранить анализ на сервере.');
       return false;
-    }).finally(()=>{track.savePending=null;});
-    return track.savePending;
+    }).finally(()=>{if(track.savePending===pending)track.savePending=null;});
+    track.savePending=pending;
+    return pending;
   }
-  async function fetchAudio(item,signal){
+  function requestAudio(item,signal){
     const source=item.audioFileId?'/api/audio/dj-track/'+encodeURIComponent(item.audioFileId)+
       (item.audioRevision?'?'+new URLSearchParams({revision:item.audioRevision}):''):item.audioUrl;
-    const response=await fetch(source,{signal});
-    if(!response.ok)throw Error('audio download failed');
-    return response;
+    return fetch(source,{signal});
+  }
+  async function fetchAudio(track,signal){
+    let item=track.item;
+    let response=await requestAudio(item,signal);
+    if(response.status===409&&item.audioFileId){
+      await response.body?.cancel();
+      if(track.item===item){
+        const current=await refreshTrack(item.id,track.playlist,signal);
+        signal.throwIfAborted();
+        if(current&&(current.audioRevision!==item.audioRevision||current.audioFileId!==item.audioFileId)&&track.item===item){
+          track.item=current;
+          track.file=null;
+          track.analysis=catalogAnalysis(current);
+          track.saved=!!current.analysis;
+          track.savePending=null;
+          if(!disposed&&tracks.includes(track)){
+            renderAnalysis(track);
+            publishKeyValues();
+            refreshList();
+          }
+        }
+      }
+      if(track.item!==item){
+        item=track.item;
+        response=await requestAudio(item,signal);
+      }
+    }
+    if(!response.ok){
+      await response.body?.cancel();
+      throw Error('audio download failed');
+    }
+    return {response,item};
   }
   async function readForAnalysis(track,signal){
-    if(track.file)return track.file.size<=MAX_ANALYSIS_BYTES?track.file.arrayBuffer():null;
-    const response=await fetchAudio(track.item,signal);
+    const {file,item:cached}=track;
+    if(file)return file.size<=MAX_ANALYSIS_BYTES?{bytes:await file.arrayBuffer(),item:cached}:null;
+    const {response,item}=await fetchAudio(track,signal);
     if(!response.body)return null;
     const reader=response.body.getReader();
     const chunks=[];
@@ -108,7 +150,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     try{
       while(true){
         const {done,value}=await reader.read();
-        if(done)return new Blob(chunks).arrayBuffer();
+        if(done)return {bytes:await new Blob(chunks).arrayBuffer(),item};
         size+=value.byteLength;
         if(size>MAX_ANALYSIS_BYTES){await reader.cancel();return null;}
         chunks.push(value);
@@ -133,17 +175,21 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       for(const track of pending){
         if(signal.aborted)break;
         try{
-          let result=track.analysis;
+          let result=track.analysis, item=track.item;
           if(!result){
-            const bytes=await readForAnalysis(track,signal);
+            const source=await readForAnalysis(track,signal);
             signal.throwIfAborted();
-            if(bytes){
-              const decoded=await deckAudioContext().decodeAudioData(bytes);
-              result=await analyzeDecoded(decoded,null,signal);
+            if(source){
+              item=source.item;
+              result=item===track.item?track.analysis:null;
+              if(!result){
+                const decoded=await deckAudioContext().decodeAudioData(source.bytes);
+                result=await analyzeDecoded(decoded,null,signal);
+              }
             }
           }
           signal.throwIfAborted();
-          if(!result||!await rememberAnalysis(track,result,true))failed++;
+          if(!result||item!==track.item||!await rememberAnalysis(track,result,true))failed++;
         }catch{
           if(signal.aborted)break;
           failed++;
@@ -234,10 +280,9 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     const key=trackField('playlist-track__key');
     const time=trackField('playlist-track__time',duration);
     const actions=trackField('playlist-track__actions');
-    const saved=item.analysis??readCatalogAnalysis(item);
     const track={
-      row,name:name.title.toLocaleLowerCase(),item,number,bpm,key,saved:!!item.analysis,
-      analysis:saved?{...saved,source:saved.bpm?'auto':'',keyAnalyzed:true}:null,
+      row,name:name.title.toLocaleLowerCase(),item,playlist,number,bpm,key,saved:!!item.analysis,
+      analysis:catalogAnalysis(item),
     };
     renderAnalysis(track);
     for(const deck of Object.values(decks)){
@@ -321,9 +366,15 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     if(button.disabled)return;
     button.disabled=true;
     try{
-      const {item}=track;
+      let item=track.item;
+      const metadata={
+        ...item,analysis:track.analysis,parseKey,
+        onAnalysis:result=>item===track.item?rememberAnalysis(track,result):undefined,
+      };
       const source=track.file??(async (signal,report)=>{
-        const response=await fetchAudio(item,signal);
+        const loaded=await fetchAudio(track,signal);
+        const {response}=loaded;
+        item=loaded.item;
         const total=response.headers.get('Content-Encoding')?0:Number(response.headers.get('Content-Length'));
         const type=response.headers.get('Content-Type')||'application/octet-stream';
         let received=0;
@@ -336,14 +387,13 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         }));
         const blob=stream?await new Response(stream,{headers:{'Content-Type':type}}).blob():await response.blob();
         signal.throwIfAborted();
-        track.file=new File([blob],item.title+'.audio',{type:blob.type});
-        trackIdsByFile.set(track.file,item.id);
-        return track.file;
+        const file=new File([blob],item.title+'.audio',{type:blob.type});
+        if(track.item===item)track.file=file;
+        trackIdsByFile.set(file,item.id);
+        Object.assign(metadata,item,{analysis:track.item===item?track.analysis:catalogAnalysis(item)});
+        return file;
       });
-      await deck.loadFile(source,{
-        ...item,analysis:track.analysis,parseKey,
-        onAnalysis:result=>rememberAnalysis(track,result),
-      });
+      await deck.loadFile(source,metadata);
     }finally{
       button.disabled=false;
     }
