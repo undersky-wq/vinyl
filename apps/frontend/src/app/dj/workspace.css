@@ -127,7 +127,7 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
 .vinyl-dj-playlist-control .track-playlist-menu__trigger { display:grid;place-items:center;width:24px;height:28px;padding:0;border:0;background:none;color:var(--shelf-web-muted); }
 @media(min-width:701px) {
   html body .paper-section-page--dj {
-    --dj-first-row:calc(var(--dj-content-top,100px) + 18px);
+    --dj-first-row:var(--archive-sections-top,calc(var(--dj-content-top,100px) + 18px));
     display:flex;flex-direction:column;height:100dvh;min-height:0;
     padding-top:var(--dj-first-row);overflow:hidden;
   }
@@ -159,7 +159,10 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
 @keyframes dj-playlists-slide { from { transform:translateX(calc(100% + 5vw)); } }
 @keyframes dj-playlists-fade { from { opacity:0; } }
 @media(max-width:700px) {
-  html body .paper-section-page--dj { --dj-cover-size:36px; }
+  html body .paper-section-page--dj {
+    --dj-cover-size:36px;
+    padding-top:var(--archive-sections-top,calc(var(--dj-header-bottom,88px) + 16px));
+  }
   .vinyl-dj-library-region {
     --dj-library-gap:6px;
     --dj-bpm-column:42px;
@@ -168,7 +171,7 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
     --dj-playlists-column:21px;
     --dj-actions-column:53px;
   }
-  .paper-section-page--dj .vinyl-dj-navigation { flex-direction:row;flex-wrap:wrap;gap:4px 12px;margin:16px 3vw; }
+  .paper-section-page--dj .vinyl-dj-navigation { flex-direction:row;flex-wrap:wrap;gap:4px 12px;margin:0 3vw 16px; }
   .vinyl-dj-genres { display:none; }
   .vinyl-dj-mobile-genres { display:block;align-self:flex-end;margin-bottom:6px;color:var(--shelf-web-muted);font:var(--shelf-genre-font); }
   .vinyl-dj-mobile-genres summary { cursor:pointer;text-align:right; }

@@ -3,6 +3,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import type { SiteLang } from '../lib/language';
+import { archiveDesktopContentTop, setLayoutProperties } from '../lib/layout-measurement';
+import { shelfMobileNavigationTop } from '../lib/shelf-mobile-layout';
 import { ArchiveHeaderContext, cancelArchiveNavigation, type ArchiveHeaderRegistration } from './archive-header-context';
 import { ArchivePageHeaderView } from './archive-page-header';
 
@@ -12,12 +14,36 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
   const [registration, register] = useState<ArchiveHeaderRegistration | null>(null);
   const [aboutSearch, setAboutSearch] = useState<string | null>(null);
   const navigationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const chrome = useRef<HTMLDivElement>(null);
   const about = pathname === '/about';
   const dj = pathname === '/dj';
   const supported = about || dj || ['/', '/mixes', '/tracks', '/favorites', '/playlists'].includes(pathname)
     || /^\/(mixes|tracks)\/[^/]+$/.test(pathname);
   const props = registration?.props;
   const search = about ? aboutSearch ?? props?.search ?? '' : props?.search ?? '';
+  useLayoutEffect(() => {
+    const header = chrome.current?.querySelector('.archive-page-header');
+    const searchField = header?.querySelector('.paper-search');
+    if (!header || !searchField) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const searchBottom = searchField.getBoundingClientRect().bottom;
+      const top = matchMedia('(max-width:700px)').matches
+        ? shelfMobileNavigationTop(window.innerWidth, searchBottom)
+        : archiveDesktopContentTop(searchBottom, 0) + 18;
+      setLayoutProperties(root, { '--archive-sections-top': `${top}px` });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    observer.observe(searchField);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+      root.style.removeProperty('--archive-sections-top');
+    };
+  }, [supported]);
   useLayoutEffect(() => {
     delete document.documentElement.dataset.aboutLeaving;
     if (!about) setAboutSearch(null);
@@ -44,7 +70,7 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
 
   return <ArchiveHeaderContext.Provider value={register}>
     {children}
-    {supported && <div className="archive-chrome" data-about={about || undefined} data-dj={dj || undefined}>
+    {supported && <div ref={chrome} className="archive-chrome" data-about={about || undefined} data-dj={dj || undefined}>
       <ArchivePageHeaderView
         lang={lang} search={search} searchStatus={about ? undefined : props?.searchStatus}
         activeLayout={dj ? null : props?.activeLayout ?? null}

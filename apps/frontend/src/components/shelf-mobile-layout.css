@@ -3,7 +3,7 @@
     opacity:0!important;visibility:hidden!important;pointer-events:none;transition:none!important;animation:none!important;
   }
   html[data-visual-variant='shelf'] .paper-archive { height:100vh;height:100dvh; }
-  html[data-visual-variant='shelf'] .paper-archive:not(.is-grid):not(.is-listing) .paper-sections { top:var(--mobile-nav-top,102px)!important; }
+  html[data-visual-variant='shelf'] .paper-archive:not(.is-grid):not(.is-listing) .paper-sections { top:var(--archive-sections-top,var(--mobile-nav-top,102px))!important; }
   html[data-visual-variant='shelf'] .paper-archive .paper-header h1.paper-heading { top:var(--mobile-heading-top,190px)!important; }
   html[data-visual-variant='shelf'] .paper-archive:not(.is-grid):not(.is-listing):not(.is-stack) .paper-header h1.paper-heading {
     top:calc(var(--mobile-heading-top,190px) - 20px)!important;
