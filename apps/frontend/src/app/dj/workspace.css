@@ -21,6 +21,24 @@ html[data-shelf-theme-changing] .paper-section-page--dj * { transition:none!impo
   width:var(--dj-grid-width,94vw);margin-left:var(--dj-grid-left,3vw);min-width:0;min-height:0;
 }
 .vinyl-dj-workspace { display:flex;flex-direction:column;min-width:0;min-height:0;height:100%; }
+.dj-recording-dialog {
+  box-sizing:border-box;width:min(420px,calc(100% - 24px));max-height:calc(100dvh - 24px);
+  overflow:auto;padding:18px;border:0;background:var(--shelf-web-bg,#fff);color:var(--shelf-web-ink,#111);
+  box-shadow:0 16px 48px #0005;font:var(--shelf-compact-track-font);
+}
+.dj-recording-dialog::backdrop { background:#0007; }
+.dj-recording-dialog header { display:flex;align-items:center;justify-content:space-between;margin-bottom:12px; }
+.dj-recording-dialog h2 { margin:0;font-size:16px; }
+.dj-recording-dialog audio { width:100%;height:38px; }
+.dj-recording-dialog .dj-recording-download { display:inline-block;margin:10px 0; }
+.dj-recording-dialog form { display:grid;gap:9px; }
+.dj-recording-dialog form>label:has(input) { display:grid;gap:3px; }
+.dj-recording-dialog input:not([type=range]) { min-width:0;color:inherit;font:inherit; }
+.dj-recording-dialog form>label>input { padding:6px;border:1px solid var(--shelf-web-line);background:none; }
+.dj-recording-dialog button { justify-self:start;padding:4px 0;border:0;background:none;color:inherit;cursor:pointer;font:inherit; }
+.dj-recording-dialog button:disabled { opacity:.5;cursor:default; }
+.dj-recording-dialog a { color:inherit; }
+.dj-recording-dialog canvas,.dj-recording-dialog img { max-width:100%;height:auto; }
 .vinyl-dj-mobile-genres { display:none; }
 .vinyl-dj-playlists { display:none; }
 .vinyl-dj-playlist-links {

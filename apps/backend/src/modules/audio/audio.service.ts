@@ -211,6 +211,19 @@ export class AudioService {
     }
   }
 
+  async prepareRecordedMix(file: Express.Multer.File) {
+    const mimeType = file.mimetype.split(';')[0].toLowerCase();
+    if (!file.size || !['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg'].includes(mimeType)) {
+      throw new BadRequestException('Unsupported or empty DJ recording');
+    }
+    try {
+      const buffer = await this.normalizeAudioBuffer(file.buffer);
+      return { ...file, buffer, size: buffer.length, mimetype: 'audio/mpeg', originalname: 'DJ set.mp3' };
+    } catch {
+      throw new BadRequestException('Could not prepare the DJ recording as MP3');
+    }
+  }
+
   private detectMp3DurationFromFrames(buffer: Buffer) {
     // Container payloads can contain accidental MPEG sync bytes, not MP3 frames.
     if (buffer.subarray(4, 8).toString('latin1') === 'ftyp'

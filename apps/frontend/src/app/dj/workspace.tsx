@@ -11,6 +11,8 @@ import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
 import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
 import type { SiteLang } from '../../lib/language';
 import { usePlaylists } from '../../providers/playlists-provider';
+import { useAuth } from '../../providers/auth-provider';
+import { RecordingDialog } from './recording-dialog';
 import '../../components/harmonic-key.css';
 import './workspace.css';
 
@@ -49,6 +51,9 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
   const controller = useRef<DjController | null>(null);
   const search = usePaperSearch();
   const playlists = usePlaylists();
+  const { user } = useAuth();
+  const [recording, setRecording] = useState<{ file: File; id: string } | null>(null);
+  const [recordingOpen, setRecordingOpen] = useState(false);
   const currentPlaylists = useRef(playlists);
   const currentPlaylist = useRef(playlist);
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
@@ -111,7 +116,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const moduleUrl = '/dj/app.mjs';
+    const moduleUrl = '/dj/app.mjs?v=recording';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file, { signal });
@@ -138,6 +143,11 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
         sortByMetadata: sortByTrackMetadata,
         onKeyValues: setKeyValues,
         onVisibleTracks: setNavigation,
+        onRecording: (file: File) => {
+          const id = crypto.randomUUID();
+          setRecording(previous => previous?.file === file ? previous : { file, id });
+          setRecordingOpen(true);
+        },
         saveOrder: async (playlistId: string, trackIds: string[]) => {
           const { playlists, reorderTracks } = currentPlaylists.current;
           const source = playlists.find(item => item.id === playlistId);
@@ -208,6 +218,9 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     })}
   </>;
   return <div className="vinyl-dj-workspace">
+    {recording && <RecordingDialog key={recording.id} {...recording} lang={uiLang} open={recordingOpen}
+      artistName={user?.role === 'ADMIN' ? user.displayName ?? '' : undefined}
+      onClose={() => setRecordingOpen(false)} />}
     {!playlist && styles.length > 0 && <>
       <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
       <details className="vinyl-dj-mobile-genres">

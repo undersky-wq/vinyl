@@ -1,4 +1,4 @@
-import { IsBooleanString, IsOptional, IsString } from 'class-validator';
+import { IsBooleanString, IsOptional, IsString, IsUUID } from 'class-validator';
 
 export type ManualTrackInput = {
   position?: string;
@@ -34,6 +34,10 @@ export class CreateManualReleaseDto {
   @IsOptional()
   @IsBooleanString()
   isOriginal?: string;
+
+  @IsOptional()
+  @IsUUID('4')
+  djRecordingId?: string;
 
   @IsString()
   tracks!: string;

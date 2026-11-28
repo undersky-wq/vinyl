@@ -5,6 +5,7 @@ import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
 import {connectLibrary} from './library.mjs';
 import {installDjLanguage} from './language.mjs';
 import {installDjPopups} from './popups.mjs';
+import {installDjRecorder} from './recorder.mjs';
 export function mountDj(root, libraryRoot, metadata){
 const $=id=>root.querySelector('#'+id);
 const state={noticeTimer:0,activeDeck:'A'};
@@ -29,6 +30,7 @@ for(const deck of Object.values(decks)){
   meters.push(meter);
 }
 first.after(mixer);
+const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice);
 const phaseStrips=Object.values(decks).map(createPhaseStrip);
 const disposePopups=installDjPopups(root);
 let masterDeck='A';
@@ -107,6 +109,7 @@ return {
     layout.disconnect();
     theme.disconnect();
     disposePopups();
+    disposeRecorder();
     language.dispose();
     libraryLanguage.dispose();
     library.dispose();

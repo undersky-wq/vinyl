@@ -1,9 +1,9 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ImageType, Prisma, User, UserRole } from '@prisma/client';
 import sanitizeFilename from 'sanitize-filename';
 import sharp from 'sharp';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { AudioService } from '../audio/audio.service';
 import { DiscogsService } from '../discogs/discogs.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,6 +23,7 @@ import { signedSideCoverUrls } from './release-back-cover';
 @Injectable()
 export class ReleasesService {
   private readonly galleryLogger = new Logger('ReleaseGallery');
+  private readonly recordingPublishes = new Set<string>();
   async getMusicEngagement(id: string) {
     await this.requireMusicRelease(id);
     const [favorites, plays, copies, downloads] = await Promise.all([
@@ -89,6 +90,39 @@ export class ReleasesService {
     body: CreateManualReleaseDto,
     files: Array<Express.Multer.File>,
   ) {
+    if (!body.djRecordingId) return this.storeManualRelease(user, body, files);
+
+    const audio = files.find(file => file.fieldname === 'audio-0');
+    if (!audio || body.isMix !== 'true' || body.isOriginal === 'true' || this.parseManualTracks(body.tracks).length !== 1) {
+      throw new BadRequestException('A DJ recording must be posted as one mix with audio');
+    }
+    const id = 'dj-' + createHash('sha256').update(user.id + ':' + body.djRecordingId).digest('hex').slice(0, 32);
+    if (this.recordingPublishes.has(id)) throw new ConflictException('This recording is already being uploaded');
+    this.recordingPublishes.add(id);
+    try {
+      const existing = await this.prisma.release.findUnique({
+        where: { id },
+        select: { isMix: true, isOriginal: true, collectionItems: { select: { userId: true } } },
+      });
+      if (existing) {
+        if (!existing.isMix || existing.isOriginal) throw new ConflictException('Recording identifier already in use');
+        if (existing.collectionItems.some(item => item.userId === user.id)) return await this.findOne(id, true);
+        if (existing.collectionItems.length) throw new ConflictException('Recording identifier already in use');
+        await this.deleteRelease(id);
+      }
+      const prepared = await this.audioService.prepareRecordedMix(audio);
+      return await this.storeManualRelease(user, body, files.map(file => file === audio ? prepared : file), id);
+    } finally {
+      this.recordingPublishes.delete(id);
+    }
+  }
+
+  private async storeManualRelease(
+    user: User,
+    body: CreateManualReleaseDto,
+    files: Array<Express.Multer.File>,
+    recordingId?: string,
+  ) {
     const tracks = this.parseManualTracks(body.tracks);
     if (body.isOriginal === 'true' && (tracks.length !== 1 || !files.some(file => file.fieldname === 'audio-0'))) {
       throw new BadRequestException('Tracks requires one composition with an MP3 file');
@@ -105,6 +139,7 @@ export class ReleasesService {
     const backCoverFile = files.find((file) => file.fieldname === 'backCover') || null;
     const audioFilesByTrackIndex = new Map<number, Express.Multer.File>();
     const collectionUserIds = [...new Set(['default-user', user.id])];
+    const collectionItems = { create: collectionUserIds.map((userId) => ({ userId })) };
 
     await this.prisma.user.upsert({
       where: { id: 'default-user' },
@@ -134,6 +169,7 @@ export class ReleasesService {
 
     const createdRelease = await this.prisma.release.create({
       data: {
+        ...(recordingId ? { id: recordingId } : { collectionItems }),
         discogsReleaseId,
         artist: body.artist.trim(),
         title: body.title.trim(),
@@ -144,33 +180,31 @@ export class ReleasesService {
         // Originals share the mix playback/comment pipeline, but have their own section.
         isMix: body.isMix === 'true' || body.isOriginal === 'true',
         isOriginal: body.isOriginal === 'true',
-        collectionItems: {
-          create: collectionUserIds.map((userId) => ({ userId })),
-        },
         tracks: {
           create: trackRows,
         },
       },
     });
 
-    if (coverFile) {
-      await this.uploadManualCover(createdRelease.id, coverFile);
-    }
-
-    if (backCoverFile) {
-      await this.uploadBackCover(createdRelease.id, backCoverFile);
-    }
-
-    for (const [index, track] of trackRows.entries()) {
-      const file = audioFilesByTrackIndex.get(index);
-      if (!file) {
-        continue;
+    try {
+      if (coverFile) {
+        await this.uploadManualCover(createdRelease.id, coverFile);
       }
 
-      await this.audioService.uploadAudio(file, {
-        trackId: track.id,
-        userId: user.id,
-      });
+      if (backCoverFile) {
+        await this.uploadBackCover(createdRelease.id, backCoverFile);
+      }
+
+      for (const [index, track] of trackRows.entries()) {
+        const file = audioFilesByTrackIndex.get(index);
+        if (file) await this.audioService.uploadAudio(file, { trackId: track.id, userId: user.id });
+      }
+      if (recordingId) {
+        await this.prisma.release.update({ where: { id: recordingId }, data: { collectionItems } });
+      }
+    } catch (error) {
+      if (recordingId) await this.deleteRelease(recordingId).catch(() => undefined);
+      throw error;
     }
 
     return this.findOne(createdRelease.id, true);
