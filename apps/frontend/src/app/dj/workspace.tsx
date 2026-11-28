@@ -175,7 +175,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const version = '?v=loop-number';
-    const moduleUrl = '/dj/app.mjs?v=catalog-render';
+    const moduleUrl = '/dj/app.mjs?v=library-bpm';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -197,6 +197,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       analysisElement.replaceChildren(analysisControls);
       libraryElement.replaceChildren(library);
       controller.current = mountDj(root, region, {
+        analysisOwner: user?.id,
         parseKey: parseHarmonicKey,
         filterByKeys: filterByHarmonicKeys,
         sortByMetadata: sortByTrackMetadata,

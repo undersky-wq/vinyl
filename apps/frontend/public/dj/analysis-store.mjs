@@ -45,6 +45,17 @@ try{browserStorage=globalThis.localStorage;}catch{}
 export const analyses=new AnalysisStore(browserStorage);
 export const automaticAnalyses=new AnalysisStore();
 
+export function withGridCorrection(analysis,correction){
+  if(!correction||(correction.source!=='manual'&&!correction.gridManual))return analysis;
+  return {
+    ...(analysis??correction),
+    bpm:correction.source==='manual'?correction.bpm:analysis?.bpm??correction.bpm,
+    source:correction.source==='manual'?'manual':analysis?.source??correction.source,
+    offset:correction.gridManual?correction.offset:analysis?.offset??correction.offset,
+    gridManual:!!correction.gridManual,
+  };
+}
+
 function catalogStorageKey({audioFileId,audioRevision}){
   return audioFileId&&audioRevision?'vinyl-dj-analysis-v1:'+audioFileId+':'+audioRevision:null;
 }

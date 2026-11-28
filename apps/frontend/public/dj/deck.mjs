@@ -5,7 +5,7 @@ import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './t
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
 import {LoopTransport} from './loop-transport.mjs?v=loop-continuity';
-import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES} from './analysis-store.mjs';
+import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs';
 const loopLengths=[1,2,4,8,16,32];
 export function createDeck(root,id,notice){
@@ -141,7 +141,7 @@ function showOriginalBpm(){
 $('bpm-original').onblur=showOriginalBpm;
 function setBpm(value,source){
   state.bpm=value;state.bpmSource=source;
-  if(document.activeElement!==$('bpm-original'))showOriginalBpm();
+  if(!$('bpm-original').matches(':focus'))showOriginalBpm();
   $('bpm-status').textContent=source==='auto'?'Оценка BPM · можно исправить':source==='manual'?'BPM задан вручную':source==='known'?'Исходный BPM трека':state.index<0?'Загрузи трек':'Определяем BPM…';
   if(state.loop){state.loop=null;syncLoop();}syncGrid();refreshSpeed();
 }
@@ -169,28 +169,26 @@ function publishCorrection(){
 }
 async function analyzeBpm(decoded,token,bytes,metadata){
   try{
-    const key=await trackFingerprint(bytes);if(token!==state.loadID)return;state.trackKey=key;
+    const fingerprint=await trackFingerprint(bytes);if(token!==state.loadID)return;
+    const key=state.trackKey=metadata?.gridKey??fingerprint;
     if(state.bpmSource==='manual'||state.gridManual)publishCorrection();
     const hint=state.bpmSource==='known'?state.bpm:null;
-    const cached=analyses.get(key);
-    if(cached)applyAnalysis(cached);
-    const automatic=metadata?.analysis??await automaticAnalyses.run(key,()=>analyzeDecoded(decoded,hint));
+    const cached=analyses.get(key)??analyses.get(fingerprint);
+    if(cached){
+      const initial=withGridCorrection(metadata?.analysis??cached,cached);
+      if(initial.source==='manual'||initial.gridManual)analyses.saveGrid(key,initial);
+      else applyAnalysis(initial);
+    }
+    const automatic=metadata?.analysis??await automaticAnalyses.run(fingerprint,()=>analyzeDecoded(decoded,hint));
     if(automatic)metadata?.onAnalysis?.(automatic);
     if(token!==state.loadID)return;
     if(!automatic){
       if(!state.bpm)$('bpm-status').textContent='BPM не определён · введи вручную';
       return;
     }
-    const correction=analyses.get(key);
-    if(correction?.source==='manual'||correction?.gridManual){
-      analyses.saveGrid(key,{
-        ...automatic,
-        bpm:correction.source==='manual'?correction.bpm:automatic.bpm??correction.bpm,
-        source:correction.source==='manual'?'manual':automatic.source,
-        offset:correction.gridManual?correction.offset:automatic.offset??0,
-        gridManual:correction.gridManual,
-      });
-    }else analyses.set(key,automatic);
+    const result=withGridCorrection(automatic,analyses.get(key));
+    if(result===automatic)analyses.set(key,automatic);
+    else analyses.saveGrid(key,result);
   }catch{if(token===state.loadID&&!state.bpm)$('bpm-status').textContent='BPM не определён · введи вручную';}
 }
 function setGestureNudge(value){state.gestureNudge=value;}
@@ -239,7 +237,7 @@ async function prepareTrack(index,autoplay,signal){
   if(signal.aborted)return;
   const startPlaying=state.nextPlaying;
   state.pendingTrack=0;
-  cancelHold();state.trackKey=null;state.loop=null;state.offset=0;state.gridManual=false;
+  cancelHold();state.trackKey=metadata?.gridKey??null;state.loop=null;state.offset=0;state.gridManual=false;
   state.index=index;state.peaks=null;showMusicalKey(null);
   const tempoHeading=$('bpm-current').closest('.wave-track-tempo');
   if(tempoHeading)tempoHeading.hidden=false;
@@ -253,12 +251,17 @@ async function prepareTrack(index,autoplay,signal){
   clearNudge();setRate(1);syncAudioUI();
   renderLoop();
   showTrackIdentity(file);
-  if(metadata?.analysis)applyAnalysis(metadata.analysis);
+  let correction=state.trackKey?analyses.get(state.trackKey):undefined;
   if(!decoded&&metadata?.audioFileId&&metadata.audioRevision){
-    state.trackKey='catalog:'+metadata.audioFileId+':'+metadata.audioRevision;
-    const saved=analyses.get(state.trackKey);
-    if(saved)applyAnalysis(saved);
+    const legacy='catalog:'+metadata.audioFileId+':'+metadata.audioRevision;
+    state.trackKey??=legacy;
+    if(!correction){
+      correction=analyses.get(legacy);
+      if(state.trackKey!==legacy&&(correction?.source==='manual'||correction?.gridManual))analyses.saveGrid(state.trackKey,correction);
+    }
   }
+  const analysis=withGridCorrection(metadata?.analysis??correction,correction);
+  if(analysis)applyAnalysis(analysis);
   $('track-detail').textContent=(file.size/1048576).toFixed(1)+' МБ · локальный файл';$('play').disabled=false;$('stop').disabled=false;$('seek').disabled=!decoded;$('seek').value=0;$('elapsed').textContent='00:00';$('duration').textContent=format(audio.duration);renderQueue();syncTransport();drawWave();
   $('bpm-original').disabled=false;
 

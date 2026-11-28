@@ -1,5 +1,5 @@
 import {formatBpm} from './tempo.mjs';
-import {analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatalogAnalysis} from './analysis-store.mjs';
+import {analyses,analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatalogAnalysis,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs';
 
 function trackField(className,value=''){
@@ -14,7 +14,7 @@ function catalogAnalysis(item){
   return result?{...result,source:result.bpm?'auto':'',keyAnalyzed:true}:null;
 }
 
-export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,saveOrder,refreshTrack}){
+export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,saveOrder,refreshTrack}){
   const rows=root.querySelector('#library-tracks');
   const empty=root.querySelector('#library-empty');
   const analysisControls=root.querySelector('#library-analysis');
@@ -37,6 +37,14 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
   const deckListeners=new AbortController();
   const waveTargets=Object.values(decks).map(deck=>[deck,deck.ui('wave').parentElement]);
 
+  function gridKey(item){
+    if(!analysisOwner||!item.id)return undefined;
+    const revision=item.audioFileId&&item.audioRevision?[item.audioFileId,item.audioRevision]:[item.audioUrl];
+    return 'catalog-grid-v1:'+JSON.stringify([analysisOwner,item.id,...revision]);
+  }
+  function trackAnalysis(track){
+    return withGridCorrection(track.analysis,track.grid);
+  }
   function canReorder(){return !sort&&!selectedKeys.length&&!saving;}
   function reflectDeckAssignments(track){
     let inDeck=false;
@@ -48,7 +56,8 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     track.row.classList.toggle('is-loaded',inDeck);
   }
   function renderAnalysis(track){
-    const {analysis,bpm,key}=track;
+    const {bpm,key}=track;
+    const analysis=trackAnalysis(track);
     bpm.textContent=formatBpm(analysis?.bpm);
     const parsed=parseKey(analysis?.musicalKey);
     key.textContent=parsed?.label??analysis?.musicalKey??'—';
@@ -65,8 +74,19 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     }
   }
   function publishKeyValues(){
-    onKeyValues(tracks.map(track=>track.analysis?.musicalKey));
+    onKeyValues(tracks.map(track=>trackAnalysis(track)?.musicalKey));
   }
+  const unsubscribeGrid=analyses.subscribe((key,value)=>{
+    if(value.source!=='manual'&&!value.gridManual)return;
+    const track=tracks.find(entry=>entry.gridKey===key);
+    if(!track)return;
+    const previousBpm=track.bpm.textContent,previousKey=track.key.textContent;
+    track.grid=value;
+    renderAnalysis(track);
+    const keyChanged=track.key.textContent!==previousKey;
+    if(keyChanged)publishKeyValues();
+    if((sort?.field==='bpm'&&track.bpm.textContent!==previousBpm)||(keyChanged&&(sort?.field==='key'||selectedKeys.length)))refreshList();
+  });
   function rememberAnalysis(track,value,quiet=false){
     const {item}=track;
     if(!track.analysis){
@@ -119,6 +139,8 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
           track.item=current;
           track.file=null;
           track.analysis=catalogAnalysis(current);
+          track.gridKey=gridKey(current);
+          track.grid=track.gridKey?analyses.get(track.gridKey):undefined;
           track.saved=!!current.analysis;
           track.savePending=null;
           if(!disposed&&tracks.includes(track)){
@@ -281,9 +303,10 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     const time=trackField('playlist-track__time',duration);
     const playlistControl=trackField('vinyl-dj-playlist-control');
     const actions=trackField('playlist-track__actions');
+    const correctionKey=gridKey(item);
     const track={
       row,name:name.title.toLocaleLowerCase(),item,playlist,number,bpm,key,playlistControl,saved:!!item.analysis,
-      analysis:catalogAnalysis(item),
+      analysis:catalogAnalysis(item),gridKey:correctionKey,grid:correctionKey?analyses.get(correctionKey):undefined,
     };
     renderAnalysis(track);
     for(const deck of Object.values(decks)){
@@ -342,8 +365,8 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     return track;
   }
   function refreshList(){
-    const matchingKeys=new Set(filterByKeys(tracks,selectedKeys,track=>track.analysis?.musicalKey));
-    const sorted=sortByMetadata(tracks,sort,track=>({bpm:track.analysis?.bpm,key:track.analysis?.musicalKey}));
+    const matchingKeys=new Set(filterByKeys(tracks,selectedKeys,track=>trackAnalysis(track)?.musicalKey));
+    const sorted=sortByMetadata(tracks,sort,track=>{const analysis=trackAnalysis(track);return {bpm:analysis?.bpm,key:analysis?.musicalKey};});
     const visible=[];
     let index=0;
     let current=rows.firstElementChild;
@@ -371,7 +394,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     try{
       let item=track.item;
       const metadata={
-        ...item,analysis:track.analysis,parseKey,
+        ...item,analysis:track.analysis,gridKey:track.gridKey,parseKey,
         onAnalysis:result=>item===track.item?rememberAnalysis(track,result):undefined,
       };
       const source=track.file??(async (signal,report)=>{
@@ -393,7 +416,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         const file=new File([blob],item.title+'.audio',{type:blob.type});
         if(track.item===item)track.file=file;
         trackIdsByFile.set(file,item.id);
-        Object.assign(metadata,item,{analysis:track.item===item?track.analysis:catalogAnalysis(item)});
+        Object.assign(metadata,item,{analysis:track.item===item?track.analysis:catalogAnalysis(item),gridKey:gridKey(item)});
         return file;
       });
       await deck.loadFile(source,metadata);
@@ -462,6 +485,6 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       sort=nextSort;selectedKeys=keys;
       refreshList();rows.scrollTop=0;
     },
-    dispose(){disposed=true;batch?.abort();deckListeners.abort();endDrag();},
+    dispose(){disposed=true;unsubscribeGrid();batch?.abort();deckListeners.abort();endDrag();},
   };
 }
