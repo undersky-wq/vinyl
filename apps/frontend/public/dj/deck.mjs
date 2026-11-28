@@ -4,7 +4,7 @@ import {trackGain} from './mixer.mjs?v=loop-controls';
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
-import {LoopTransport} from './loop-transport.mjs';
+import {LoopTransport} from './loop-transport.mjs?v=loop-continuity';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES} from './analysis-store.mjs';
 import {deckAudioContext} from './audio-context.mjs';
 const loopLengths=[1,2,4,8,16,32];
@@ -311,7 +311,7 @@ function prepareSync(){
 function activateLoop(){
   const next=makeLoop(audio.currentTime,state.bpm,state.offset,state.loopBeats,audio.duration);
   if(!next){notice('Для такого лупа недостаточно длины трека. Уменьши число долей.');return;}
-  state.loop=next;if(audio.currentTime<next.start||audio.currentTime>=next.end)audio.currentTime=next.start;syncLoop();drawWave();
+  state.loop=next;syncLoop();drawWave();
 }
 function seekTo(value){if(state.loop){state.loop=null;syncLoop();}audio.currentTime=Math.max(0,Math.min(audio.duration||0,value));drawWave();}
 function snapped(value){return $('snap').checked?quantizePosition(value,state.bpm,state.offset,audio.duration,Number($('snap-size').value)):Math.max(0,Math.min(audio.duration||0,value));}
@@ -326,32 +326,52 @@ function syncTo(reference){
 function setupCanvas(canvas){
   const rect=canvas.getBoundingClientRect(),dpr=devicePixelRatio||1,w=rect.width,h=rect.height;
   if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);}
-  const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h};
+  const c=canvas.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,w,h);return {c,w,h,dpr};
 }
-function paintPeaks(c,w,h,start,span,overview=false){
+function paintPeaks(c,w,h,start,span){
   if(state.loop){c.fillStyle='#47df7460';c.fillRect((state.loop.start-start)/span*w,0,(state.loop.end-state.loop.start)/span*w,h);}
   paintSpectrum(c,w,h,start,span,audio.duration,state.peaks,state.loop);
+}
+function paintWaveform({c,w,h,dpr},start,span){
+  if(!state.peaks?.length||!w||!h){paintPeaks(c,w,h,start,span);return;}
+  const cache=state.waveCache??={canvas:document.createElement('canvas')};
+  const key=[state.loadID,state.peaks.length,w,h,dpr,span,state.loop?.start,state.loop?.end].join(':');
+  const tileSpan=2*span;
+  if(cache.key!==key||start<cache.start||start+span>cache.start+tileSpan){
+    // Keep space on both sides so playback and short reverse scrubs reuse the render.
+    cache.start=Math.floor((start-span/4)/(span/2))*(span/2);
+    cache.key=key;
+    const width=Math.round(2*w*dpr),height=Math.round(h*dpr);
+    if(cache.canvas.width!==width||cache.canvas.height!==height){cache.canvas.width=width;cache.canvas.height=height;}
+    const tile=cache.canvas.getContext('2d');
+    tile.setTransform(dpr,0,0,dpr,0,0);tile.clearRect(0,0,2*w,h);
+    paintPeaks(tile,2*w,h,cache.start,tileSpan);
+  }
+  const sourceX=(start-cache.start)/tileSpan*cache.canvas.width;
+  c.drawImage(cache.canvas,sourceX,0,cache.canvas.width/2,cache.canvas.height,0,0,w,h);
 }
 function drawWave(force=false){
   const dark=document.documentElement.dataset.shelfTheme==='dark';
   const hasTrack=state.index>=0;
-  const stamp=[state.loadID,hasTrack,state.peaks?.length,state.zoom,state.bpm,state.offset,audio.currentTime.toFixed(4),state.loop?.start,state.loop?.end,dark].join(':');
+  const position=audio.currentTime;
+  const stamp=[state.loadID,hasTrack,state.peaks?.length,state.zoom,state.bpm,state.offset,position.toFixed(4),state.loop?.start,state.loop?.end,dark,devicePixelRatio].join(':');
   if(!force&&stamp===state.paintStamp)return;state.paintStamp=stamp;
-  const duration=audio.duration||24,beat=state.bpm?60/state.bpm:.5,span=beat*64/Math.pow(2,state.zoom-1),start=Math.max(-span*.25,Math.min(duration-span*.75,audio.currentTime-span*.25));
-  state.view={start,span};const {c,w,h}=setupCanvas($('wave'));paintPeaks(c,w,h,start,span);
+  const duration=audio.duration||24,beat=state.bpm?60/state.bpm:.5,span=beat*64/Math.pow(2,state.zoom-1),start=Math.max(-span*.25,Math.min(duration-span*.75,position-span*.25));
+  state.view={start,span};const frame=setupCanvas($('wave'));const {c,w,h}=frame;paintWaveform(frame,start,span);
   const barLine=dark?'#f4f8fcb0':'#1117';
   const beatLine=dark?'#dce9f566':'#1113';
   const playhead=dark?'#f3f3f1':'#111';
   if(state.bpm&&state.peaks){let n=Math.ceil((start-state.offset)/beat);for(let time=state.offset+n*beat;time<start+span;n++,time=state.offset+n*beat){if(time<0)continue;const x=(time-start)/span*w,bar=((n%4)+4)%4===0;c.strokeStyle=bar?barLine:beatLine;c.lineWidth=bar?1.3:1;c.beginPath();c.moveTo(x,0);c.lineTo(x,h);c.stroke();}}
-  if(hasTrack){c.fillStyle=playhead;c.fillRect((audio.currentTime-start)/span*w,0,2,h);}
-  const overview=setupCanvas($('overview')),overviewKey=[state.loadID,state.peaks?.length,overview.w,overview.h,state.loop?.start,state.loop?.end].join(':');
-  if(state.overviewKey!==overviewKey){state.overviewKey=overviewKey;const cached=document.createElement('canvas');cached.width=$('overview').width;cached.height=$('overview').height;const cc=cached.getContext('2d');cc.scale(devicePixelRatio||1,devicePixelRatio||1);paintPeaks(cc,overview.w,overview.h,0,duration,true);state.overviewCanvas=cached;}
+  if(hasTrack){c.fillStyle=playhead;c.fillRect((position-start)/span*w,0,2,h);}
+  const overview=setupCanvas($('overview')),overviewKey=[state.loadID,state.peaks?.length,overview.w,overview.h,overview.dpr,state.loop?.start,state.loop?.end].join(':');
+  if(state.overviewKey!==overviewKey){state.overviewKey=overviewKey;const cached=document.createElement('canvas');cached.width=$('overview').width;cached.height=$('overview').height;const cc=cached.getContext('2d');cc.scale(overview.dpr,overview.dpr);paintPeaks(cc,overview.w,overview.h,0,duration);state.overviewCanvas=cached;}
   if(state.overviewCanvas?.width && state.overviewCanvas.height && overview.w && overview.h)overview.c.drawImage(state.overviewCanvas,0,0,overview.w,overview.h);
   if(hasTrack){
     overview.c.fillStyle=dark?'#ffffff16':'#1111';overview.c.fillRect(Math.max(0,start)/duration*overview.w,0,Math.min(span,duration)/duration*overview.w,overview.h);
-    overview.c.fillStyle=playhead;overview.c.fillRect(audio.currentTime/duration*overview.w,0,2,overview.h);
+    overview.c.fillStyle=playhead;overview.c.fillRect(position/duration*overview.w,0,2,overview.h);
   }
-  $('zoom-value').textContent=Math.round(64/Math.pow(2,state.zoom-1))+' долей';
+  const zoomLabel=Math.round(64/Math.pow(2,state.zoom-1))+' долей';
+  if($('zoom-value').textContent!==zoomLabel)$('zoom-value').textContent=zoomLabel;
 }
 function changeZoom(value){state.zoom=Math.max(1,Math.min(6,value));$('zoom').value=state.zoom;drawWave();}
 $('zoom').oninput=e=>changeZoom(Number(e.target.value));$('zoom-in').onclick=()=>changeZoom(state.zoom+1);$('zoom-out').onclick=()=>changeZoom(state.zoom-1);

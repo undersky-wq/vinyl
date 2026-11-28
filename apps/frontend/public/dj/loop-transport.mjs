@@ -166,14 +166,20 @@ export class LoopTransport extends EventTarget{
       this.pendingLoop={range:{...range,end:range.start+buffer.duration},buffer,when,boundary};
       return;
     }
-    const version=++this.generation,time=this.currentTime,playing=!this.paused;
+    const version=++this.generation,playing=!this.paused;
     if(range){
       if(!this.buffer||!this.context)throw Error('Дождись загрузки аудиобуфера для лупа.');
       const loopBuffer=makeLoopBuffer(this.context,this.buffer,range);
-      this.media.pause();this.stopSource();this.range={...range,end:range.start+loopBuffer.duration};this.loopBuffer=loopBuffer;
-      this.position=time>=range.start&&time<this.range.end?time:range.start;this.rate=this.media.playbackRate;this.running=false;
-      if(playing){await this.context.resume();if(version!==this.generation)return;this.running=true;this.restart();}
+      if(playing&&this.context.state!=='running'){
+        await this.context.resume();
+        if(version!==this.generation)return;
+      }
+      const when=this.context.currentTime,time=this.positionAt(when),rate=this.playbackRate;
+      this.media.pause();this.range={...range,end:range.start+loopBuffer.duration};this.loopBuffer=loopBuffer;
+      this.position=time>=range.start&&time<this.range.end?time:range.start;this.rate=rate;this.running=playing;
+      if(playing)this.restart(when);
     }else if(this.range){
+      const time=this.currentTime;
       this.stopSource();this.running=false;this.range=null;this.loopBuffer=null;this.position=time;
       if(this.bufferMode){if(playing){this.running=true;this.restart();}}
       else{this.media.currentTime=time;if(playing){await this.media.play();if(version!==this.generation)return;}}
