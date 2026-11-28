@@ -3,7 +3,7 @@ import {deckAudioContext,mixOutput} from './audio-context.mjs';
 const formats=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
 const extensions={'audio/webm':'webm','audio/mp4':'m4a','audio/ogg':'ogg','audio/mpeg':'mp3'};
 
-export function installDjRecorder(mixer,onRecording,notice){
+export function installDjRecorder(mixer,onRecording,notice,onDrafts){
   if(!onRecording)return ()=>{};
   const controls=document.createElement('div');
   controls.className='dj-recorder';
@@ -15,10 +15,22 @@ export function installDjRecorder(mixer,onRecording,notice){
   const review=document.createElement('button');
   review.type='button';
   review.className='dj-record-review';
-  review.textContent='Открыть запись';
+  review.setAttribute('aria-label','Открыть запись');
+  review.setAttribute('data-site-tooltip','Открыть запись');
+  review.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 4h7l4 4v12H7z"/><path d="M14 4v5h4M10 12v5l4-2.5z"/></svg>';
   review.hidden=true;
   controls.append(button,clock,review);
-  mixer.append(controls);
+  if(onDrafts){
+    const drafts=document.createElement('button');
+    drafts.type='button';
+    drafts.className='dj-record-drafts';
+    drafts.setAttribute('aria-label','Сохранённые записи');
+    drafts.setAttribute('data-site-tooltip','Сохранённые записи');
+    drafts.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
+    drafts.onclick=onDrafts;
+    controls.append(drafts);
+  }
+  mixer.prepend(controls);
 
   let active,latest,disposed=false;
   const label=value=>{
@@ -40,7 +52,7 @@ export function installDjRecorder(mixer,onRecording,notice){
     label('Начать запись сета');
     clock.hidden=true;
   }
-  review.onclick=()=>{if(latest)onRecording(latest);};
+  review.onclick=()=>{if(latest)onRecording(latest.file,latest.id,true);};
   button.onclick=async ()=>{
     if(active){
       button.disabled=true;
@@ -78,9 +90,9 @@ export function installDjRecorder(mixer,onRecording,notice){
         const extension=extensions[mime]||'webm';
         if(!take.chunks.length){notice('Запись пуста.');return;}
         const stamp=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-        latest=new File(take.chunks,'DJ set '+stamp+'.'+extension,{type:mime});
+        latest={id:crypto.randomUUID(),file:new File(take.chunks,'DJ set '+stamp+'.'+extension,{type:mime})};
         review.hidden=false;
-        onRecording(latest);
+        onRecording(latest.file,latest.id,false);
       };
       recorder.start(1000);
       const started=performance.now();

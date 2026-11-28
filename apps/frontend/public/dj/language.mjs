@@ -52,6 +52,7 @@ const labels=new Map(Object.entries({
   'Начать запись сета':'Start recording mix',
   'Остановить запись':'Stop recording',
   'Открыть запись':'Open recording',
+  'Сохранённые записи':'Saved recordings',
   'Ошибка записи сета.':'Recording failed.',
   'Запись пуста.':'The recording is empty.',
   'Не удалось начать запись сета.':'Could not start recording.',

@@ -279,9 +279,10 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     const bpm=trackField('playlist-track__bpm');
     const key=trackField('playlist-track__key');
     const time=trackField('playlist-track__time',duration);
+    const playlistControl=trackField('vinyl-dj-playlist-control');
     const actions=trackField('playlist-track__actions');
     const track={
-      row,name:name.title.toLocaleLowerCase(),item,playlist,number,bpm,key,saved:!!item.analysis,
+      row,name:name.title.toLocaleLowerCase(),item,playlist,number,bpm,key,playlistControl,saved:!!item.analysis,
       analysis:catalogAnalysis(item),
     };
     renderAnalysis(track);
@@ -294,7 +295,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       button.onclick=()=>loadCatalogTrack(track,deck,button);
       actions.append(button);
     }
-    row.append(sleeve,grip,number,name,bpm,key,time,actions);
+    row.append(sleeve,grip,number,name,bpm,key,time,playlistControl,actions);
     row.ondragstart=event=>{
       const button=event.target.closest('button');
       if((button&&button!==grip)||!event.dataTransfer){event.preventDefault();return;}
@@ -358,7 +359,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
       else rows.insertBefore(row,current);
     }
     onVisibleTracks({
-      tracks:visible.map(({item})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||''})),
+      tracks:visible.map(({item,playlistControl})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||'',playlistControl})),
       positions:visible.map(({row})=>row.offsetTop),
     });
   }

@@ -78,12 +78,16 @@ main .loop-controls.is-looping .dj-choice summary {
 .mixer .channel-knobs { row-gap:var(--mixer-row-gap); }
 .mixer .mixer-channel>strong,.mixer .channel-knobs .eq-control>span:first-child { line-height:1.3; }
 .mixer .channel-fader { padding-top:0; }
-.dj-recorder { display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:6px;font-size:10px;color:var(--muted); }
-main .dj-record-button { display:grid;place-items:center;width:22px;height:22px;padding:0; }
+.dj-recorder { display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:4px;margin-bottom:6px;font-size:10px;color:var(--muted); }
+main .dj-recorder button { display:grid;place-items:center;width:22px;height:22px;padding:0; }
+.dj-record-button { grid-area:1/2; }
+.dj-record-drafts { grid-area:1/1;justify-self:end; }
+.dj-record-review,.dj-recorder output { grid-area:1/3;justify-self:start; }
+.dj-recorder[data-recording] .dj-record-review { display:none; }
+.dj-recorder svg { width:15px;height:15px; }
 .dj-record-button::after { content:'';width:8px;height:8px;border-radius:50%;background:#d13d45; }
 .dj-recorder[data-recording] .dj-record-button::after { border-radius:1px; }
 .dj-recorder output { color:var(--ink);font-variant-numeric:tabular-nums; }
-main .dj-record-review { padding:2px 0;font:inherit; }
 .wave-area.is-library-drop-target { outline:1px dashed var(--ink);outline-offset:-1px; }
 .deck-track-identity { display:flex;align-items:center;gap:8px;flex:1;min-width:0; }
 @media(min-width:701px) {

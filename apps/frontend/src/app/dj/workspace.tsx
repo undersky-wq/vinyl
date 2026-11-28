@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PaperSectionShell, usePaperSearch } from '../../components/paper-section-shell';
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
 import { PlaylistRailItems } from '../../components/playlist-rail-items';
@@ -12,7 +13,10 @@ import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type Track
 import type { SiteLang } from '../../lib/language';
 import { usePlaylists } from '../../providers/playlists-provider';
 import { useAuth } from '../../providers/auth-provider';
+import { TrackPlaylistMenu } from '../../components/track-actions';
 import { RecordingDialog } from './recording-dialog';
+import { RecordingDraftsDialog } from './recording-drafts-dialog';
+import { getRecordingDraft, type RecordingDraft } from './recording-drafts';
 import '../../components/harmonic-key.css';
 import './workspace.css';
 
@@ -21,11 +25,11 @@ type DjController = {
   setLanguage: (lang: SiteLang) => void;
   search: (value: string) => void;
   filterStyles: (values: string[]) => void;
-  setPlaylist: (playlist?: string) => void;
+  setPlaylist: (playlist?: string, refresh?: boolean) => void;
   setTrackFilter: (sort: TrackSort, keys: number[]) => void;
 };
 type LibraryNavigation = {
-  tracks: { id: string; artist: string; title: string; cover: string }[];
+  tracks: { id: string; artist: string; title: string; cover: string; playlistControl?: HTMLElement }[];
   positions: number[];
 };
 
@@ -52,8 +56,13 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
   const search = usePaperSearch();
   const playlists = usePlaylists();
   const { user } = useAuth();
-  const [recording, setRecording] = useState<{ file: File; id: string } | null>(null);
+  const [recording, setRecording] = useState<{ file: File; id: string; draft?: RecordingDraft } | null>(null);
   const [recordingOpen, setRecordingOpen] = useState(false);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const owner = useRef(user?.id);
+  const playlistTracks = playlists.playlists.find(item => item.id === playlist)?.items;
+  const membership = playlistTracks && JSON.stringify(playlistTracks.map(item => item.track.id).sort());
+  const lastMembership = useRef<{ playlist?: string; membership?: string }>({});
   const currentPlaylists = useRef(playlists);
   const currentPlaylist = useRef(playlist);
   const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
@@ -66,6 +75,14 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
   const current = useRef({ lang, search });
   useEffect(() => { currentPlaylists.current = playlists; }, [playlists]);
   useEffect(() => {
+    if (owner.current !== user?.id) {
+      setRecording(null);
+      setRecordingOpen(false);
+      setDraftsOpen(false);
+      owner.current = user?.id;
+    }
+  }, [user?.id]);
+  useEffect(() => {
     current.current = { lang: uiLang, search };
     controller.current?.setLanguage(uiLang);
     controller.current?.search(search);
@@ -75,6 +92,13 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     currentPlaylist.current = playlist;
     controller.current?.setPlaylist(playlist);
   }, [playlist]);
+  useEffect(() => {
+    const previous = lastMembership.current;
+    lastMembership.current = { playlist, membership };
+    if (playlist && playlist === previous.playlist && previous.membership !== undefined && membership !== previous.membership) {
+      controller.current?.setPlaylist(playlist, true);
+    }
+  }, [playlist, membership]);
 
   useEffect(() => {
     currentFilter.current = { sort, keys };
@@ -116,7 +140,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const moduleUrl = '/dj/app.mjs?v=recording';
+    const moduleUrl = '/dj/app.mjs?v=recording-drafts';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file, { signal });
@@ -143,11 +167,14 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
         sortByMetadata: sortByTrackMetadata,
         onKeyValues: setKeyValues,
         onVisibleTracks: setNavigation,
-        onRecording: (file: File) => {
-          const id = crypto.randomUUID();
-          setRecording(previous => previous?.file === file ? previous : { file, id });
+        onRecording: async (file: File, id: string, review: boolean) => {
+          const userId = owner.current;
+          const draft = review && userId ? await getRecordingDraft(userId, id).catch(() => undefined) : undefined;
+          if (signal.aborted || owner.current !== userId) return;
+          setRecording(previous => previous?.id === id ? previous : { file, id, draft });
           setRecordingOpen(true);
         },
+        onRecordingDrafts: () => setDraftsOpen(true),
         saveOrder: async (playlistId: string, trackIds: string[]) => {
           const { playlists, reorderTracks } = currentPlaylists.current;
           const source = playlists.find(item => item.id === playlistId);
@@ -188,7 +215,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       libraryElement.replaceChildren();
       analysisElement.replaceChildren();
     };
-  }, []);
+  }, [user?.id]);
 
   const ru = uiLang === 'ru';
   const genreChoices = <>
@@ -218,9 +245,16 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     })}
   </>;
   return <div className="vinyl-dj-workspace">
-    {recording && <RecordingDialog key={recording.id} {...recording} lang={uiLang} open={recordingOpen}
-      artistName={user?.role === 'ADMIN' ? user.displayName ?? '' : undefined}
+    {recording && user && <RecordingDialog key={`${user.id}:${recording.id}:${recording.draft?.savedAt ?? ''}`} {...recording} lang={uiLang} open={recordingOpen}
+      owner={user.id} artistName={user.displayName ?? ''} canPublish={user.role === 'ADMIN'}
       onClose={() => setRecordingOpen(false)} />}
+    {draftsOpen && user && <RecordingDraftsDialog key={user.id} owner={user.id} lang={uiLang}
+      onClose={() => setDraftsOpen(false)}
+      onSelect={draft => {
+        setDraftsOpen(false);
+        setRecording({ file: draft.file, id: draft.id, draft });
+        setRecordingOpen(true);
+      }} />}
     {!playlist && styles.length > 0 && <>
       <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
       <details className="vinyl-dj-mobile-genres">
@@ -245,6 +279,11 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       </div>
       <div className="vinyl-dj-library-list">
         <div className="vinyl-dj-library-host" ref={libraryHost} />
+        {navigation.tracks.map(track => track.playlistControl && createPortal(
+          <TrackPlaylistMenu trackId={track.id} lang={uiLang} portal />,
+          track.playlistControl,
+          track.id,
+        ))}
         <CollectionNavigator releases={navigation.tracks} positions={navigation.positions}
           getScroller={() => libraryHost.current?.querySelector<HTMLElement>('.vinyl-dj-tracklist') ?? null}
           top={0} bottom={0} right={0} playing={false} ru={ru}

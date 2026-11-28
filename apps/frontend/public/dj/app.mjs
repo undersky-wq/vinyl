@@ -2,10 +2,10 @@ import {channelStrip} from './mixer.mjs';
 import {createDeck} from './deck.mjs';
 import {PhaseSync} from './phase-sync.mjs';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
-import {connectLibrary} from './library.mjs';
+import {connectLibrary} from './library.mjs?v=playlist-controls';
 import {installDjLanguage} from './language.mjs';
 import {installDjPopups} from './popups.mjs';
-import {installDjRecorder} from './recorder.mjs';
+import {installDjRecorder} from './recorder.mjs?v=drafts';
 export function mountDj(root, libraryRoot, metadata){
 const $=id=>root.querySelector('#'+id);
 const state={noticeTimer:0,activeDeck:'A'};
@@ -30,7 +30,7 @@ for(const deck of Object.values(decks)){
   meters.push(meter);
 }
 first.after(mixer);
-const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice);
+const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts);
 const phaseStrips=Object.values(decks).map(createPhaseStrip);
 const disposePopups=installDjPopups(root);
 let masterDeck='A';
@@ -68,8 +68,8 @@ async function requestCatalog(playlist,signal){
   if(!response.ok)throw Error(data.error);
   return data;
 }
-async function setPlaylist(nextPlaylist){
-  if(catalogRequest&&nextPlaylist===playlist)return;
+async function setPlaylist(nextPlaylist,refresh=false){
+  if(!refresh&&catalogRequest&&nextPlaylist===playlist)return;
   catalogRequest?.abort();
   const {signal}=catalogRequest=new AbortController();
   playlist=nextPlaylist;
