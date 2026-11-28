@@ -181,8 +181,8 @@ export function ProfileScreen({
     setIsNormalizingAudio(false);
     setStatus(
       lang === 'ru'
-        ? `MP3 подготовлены: ${backfillStatus.normalized}, обработано: ${backfillStatus.processed}.`
-        : `MP3 prepared: ${backfillStatus.normalized}, processed: ${backfillStatus.processed}.`,
+        ? `Подготовлено MP3 — ${backfillStatus.normalized}. Ошибок — ${backfillStatus.failed}, пропущено — ${backfillStatus.skipped}.`
+        : `MP3s prepared — ${backfillStatus.normalized}. Failed — ${backfillStatus.failed}, skipped — ${backfillStatus.skipped}.`,
     );
     router.refresh();
   }

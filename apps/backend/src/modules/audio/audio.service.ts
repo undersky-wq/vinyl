@@ -165,6 +165,20 @@ export class AudioService {
 
     try {
       await fs.writeFile(sourcePath, buffer);
+      const { stdout } = await execFileAsync('ffprobe', [
+        '-v', 'error',
+        '-select_streams', 'a:0',
+        '-show_entries', 'stream=codec_name,channels',
+        '-of', 'json',
+        sourcePath,
+      ]);
+      const { streams } = JSON.parse(stdout) as { streams?: { codec_name?: string; channels?: number }[] };
+      const stream = streams?.[0];
+      if (!stream?.codec_name) throw new Error('Audio stream unavailable');
+
+      const encoder = stream.codec_name === 'mp3'
+        ? ['-c:a', 'copy']
+        : ['-c:a', 'libmp3lame', '-q:a', '2', ...(Number(stream.channels) > 2 ? ['-ac', '2'] : [])];
       await execFileAsync(
         'ffmpeg',
         [
@@ -179,8 +193,7 @@ export class AudioService {
           '-vn',
           '-map_metadata',
           '-1',
-          '-c:a',
-          'copy',
+          ...encoder,
           '-id3v2_version',
           '3',
           '-write_id3v1',
@@ -192,7 +205,7 @@ export class AudioService {
         },
       );
 
-      return fs.readFile(outputPath);
+      return await fs.readFile(outputPath);
     } finally {
       await fs.rm(tempDir, { recursive: true, force: true });
     }
