@@ -96,8 +96,10 @@ html[data-shelf-theme-changing] .paper-section-page--dj * { transition:none!impo
 .vinyl-dj-tracklist .vinyl-dj-track-grip { font-size:16px;cursor:grab; }
 .vinyl-dj-tracklist .vinyl-dj-track-grip:active { cursor:grabbing; }
 .vinyl-dj-library [role=status] { margin:6px 0;color:var(--shelf-web-muted);font-size:13px; }
-.vinyl-dj-tracklist { position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none; }
+.vinyl-dj-library .vinyl-dj-tracklist { position:relative;display:block;flex:1;min-height:0;overflow:auto;overflow-anchor:none;overscroll-behavior:contain;scrollbar-width:none; }
+.vinyl-dj-library-rows { position:relative; }
 html body .paper-section-page--dj .vinyl-dj-tracklist .playlist-track {
+  position:absolute;inset-inline:0;height:var(--dj-track-row-height);
   grid-template-columns:var(--dj-cover-size) 16px 20px minmax(0,1fr) var(--dj-bpm-column) var(--dj-key-column) var(--dj-time-column) var(--dj-playlists-column) var(--dj-actions-column);
   gap:var(--dj-library-gap);
   cursor:default;color:var(--shelf-web-ink);transition:none;

@@ -23,7 +23,7 @@ html[data-visual-variant='shelf'][data-shelf-theme='dark'] :is(
   .paper-section-page h2,.paper-section-page h3,.paper-section-page button:not(:where(.vinyl-dj-tracklist [data-deck])),
   .paper-section-page a:not(:where(.vinyl-dj-playlist-links a)),
   .paper-profile-page,.paper-profile-page h1,.paper-profile-page h2,.paper-profile-page h3,
-  .paper-profile-page button,.paper-profile-page a,.paper-profile-header a,
+  .paper-profile-page button:not(:where(.auth-submit-button)),.paper-profile-page a,.paper-profile-header a,
   .paper-footer,.paper-footer a,.paper-footer b
 ) ,
 html[data-visual-variant='shelf'][data-shelf-theme='dark'] .paper-layout-controls>button

@@ -8,7 +8,6 @@ import { PaperSectionShell, usePaperSearch } from '../../components/paper-sectio
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
 import { PlaylistRailItems } from '../../components/playlist-rail-items';
 import { CollectionNavigator } from '../../components/collection-navigator';
-import { navigatorIndex } from '../../lib/collection-navigator';
 import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
 import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
 import type { SiteLang } from '../../lib/language';
@@ -30,42 +29,10 @@ type DjController = {
   setTrackFilter: (sort: TrackSort, keys: number[]) => void;
 };
 type LibraryNavigation = {
-  tracks: { id: string; artist: string; title: string; cover: string; playlistControl?: HTMLElement }[];
+  tracks: { id: string; artist: string; title: string; cover: string }[];
   positions: number[];
 };
-
-function DjPlaylistMenus({ navigation, lang }: { navigation: LibraryNavigation; lang: SiteLang }) {
-  const { tracks, positions } = navigation;
-  const [range, setRange] = useState({ first: 0, end: 0 });
-  useEffect(() => {
-    const scroller = tracks[0]?.playlistControl?.closest('.vinyl-dj-tracklist');
-    if (!scroller) return;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const margin = 240;
-      const first = navigatorIndex(positions, scroller.scrollTop - margin, 0, 0);
-      const end = navigatorIndex(positions, scroller.scrollTop + scroller.clientHeight + margin, 0, 0) + 1;
-      setRange(previous => previous.first === first && previous.end === end ? previous : { first, end });
-    };
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
-    update();
-    const observer = new ResizeObserver(onScroll);
-    observer.observe(scroller);
-    scroller.addEventListener('scroll', onScroll, { passive: true });
-    return () => {
-      observer.disconnect();
-      scroller.removeEventListener('scroll', onScroll);
-      cancelAnimationFrame(frame);
-    };
-  }, [tracks, positions]);
-
-  return tracks.slice(range.first, range.end).map(track => track.playlistControl && createPortal(
-    <TrackPlaylistMenu trackId={track.id} lang={lang} portal />,
-    track.playlistControl,
-    track.id,
-  ));
-}
+type LibraryMenuTarget = { id: string; playlistControl: HTMLElement };
 
 function readStyles() {
   const hash = new URLSearchParams(window.location.hash.slice(1));
@@ -104,6 +71,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
   const [keys, setKeys] = useState<number[]>([]);
   const [keyValues, setKeyValues] = useState<(string | null | undefined)[]>([]);
   const [navigation, setNavigation] = useState<LibraryNavigation>({ tracks: [], positions: [] });
+  const [menuTargets, setMenuTargets] = useState<LibraryMenuTarget[]>([]);
   const [uiLang, setUiLang] = useState(lang);
   const currentFilter = useRef({ sort, keys });
   const current = useRef({ lang, search });
@@ -175,7 +143,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const version = '?v=loop-number';
-    const moduleUrl = '/dj/app.mjs?v=library-bpm';
+    const moduleUrl = '/dj/app.mjs?v=library-window';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -203,6 +171,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
         sortByMetadata: sortByTrackMetadata,
         onKeyValues: setKeyValues,
         onVisibleTracks: setNavigation,
+        onWindowTracks: setMenuTargets,
         onRecording: async (file: File, id: string, review: boolean) => {
           const userId = owner.current;
           const draft = review && userId ? await getRecordingDraft(userId, id).catch(() => undefined) : undefined;
@@ -315,7 +284,11 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       </div>
       <div className="vinyl-dj-library-list">
         <div className="vinyl-dj-library-host" ref={libraryHost} />
-        <DjPlaylistMenus navigation={navigation} lang={uiLang} />
+        {menuTargets.map(({ id, playlistControl }) => createPortal(
+          <TrackPlaylistMenu trackId={id} lang={uiLang} portal />,
+          playlistControl,
+          id,
+        ))}
         <CollectionNavigator releases={navigation.tracks} positions={navigation.positions}
           getScroller={() => libraryHost.current?.querySelector<HTMLElement>('.vinyl-dj-tracklist') ?? null}
           top={0} bottom={0} right={0} playing={false} ru={ru}

@@ -2,6 +2,10 @@ import {formatBpm} from './tempo.mjs';
 import {analyses,analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatalogAnalysis,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs';
 
+const trackRowHeight=52;
+const trackOverscan=5;
+const shortListLimit=40;
+
 function trackField(className,value=''){
   const field=document.createElement('span');
   field.className=className;
@@ -14,13 +18,20 @@ function catalogAnalysis(item){
   return result?{...result,source:result.bpm?'auto':'',keyAnalyzed:true}:null;
 }
 
-export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,saveOrder,refreshTrack}){
+export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,onWindowTracks,saveOrder,refreshTrack}){
   const rows=root.querySelector('#library-tracks');
+  const content=document.createElement('div');
+  content.className='vinyl-dj-library-rows';
+  rows.style.setProperty('--dj-track-row-height',trackRowHeight+'px');
+  rows.append(content);
   const empty=root.querySelector('#library-empty');
   const analysisControls=root.querySelector('#library-analysis');
   const analyzeButton=root.querySelector('#library-analyze');
   const analysisStatus=root.querySelector('#library-analysis-status');
   const tracks=[];
+  let visibleTracks=[];
+  let mountedTracks=[];
+  let rowFrame=0;
   let query='';
   let styles=[];
   let sort=null;
@@ -47,6 +58,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   }
   function canReorder(){return !sort&&!selectedKeys.length&&!saving;}
   function reflectDeckAssignments(track){
+    if(!track.row)return;
     let inDeck=false;
     for(const deck of Object.values(decks)){
       const loaded=trackIdsByFile.get(deck.currentFile())===track.item.id;
@@ -57,6 +69,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   }
   function renderAnalysis(track){
     const {bpm,key}=track;
+    if(!bpm||!key)return;
     const analysis=trackAnalysis(track);
     bpm.textContent=formatBpm(analysis?.bpm);
     const parsed=parseKey(analysis?.musicalKey);
@@ -80,12 +93,13 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     if(value.source!=='manual'&&!value.gridManual)return;
     const track=tracks.find(entry=>entry.gridKey===key);
     if(!track)return;
-    const previousBpm=track.bpm.textContent,previousKey=track.key.textContent;
+    const previous=trackAnalysis(track);
     track.grid=value;
+    const next=trackAnalysis(track);
     renderAnalysis(track);
-    const keyChanged=track.key.textContent!==previousKey;
+    const keyChanged=next?.musicalKey!==previous?.musicalKey;
     if(keyChanged)publishKeyValues();
-    if((sort?.field==='bpm'&&track.bpm.textContent!==previousBpm)||(keyChanged&&(sort?.field==='key'||selectedKeys.length)))refreshList();
+    if((sort?.field==='bpm'&&next?.bpm!==previous?.bpm)||(keyChanged&&(sort?.field==='key'||selectedKeys.length)))refreshList();
   });
   function rememberAnalysis(track,value,quiet=false){
     const {item}=track;
@@ -239,6 +253,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     dragged=null;
     clearDropRow();
     for(const [,wave] of waveTargets)wave.classList.remove('is-library-drop-target');
+    if(!disposed)scheduleRows();
   }
   async function moveTrack(track,target,after){
     if(track===target||!canReorder())return;
@@ -266,7 +281,16 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       if(revision===catalogRevision)saving=false;
     }
   }
-  function makeRow(item){
+  function makeTrack(item){
+    const name=[item.artist,item.title].filter(Boolean).join(' — ');
+    const correctionKey=gridKey(item);
+    return {
+      name:name.toLocaleLowerCase(),item,playlist,visibleIndex:-1,saved:!!item.analysis,
+      analysis:catalogAnalysis(item),gridKey:correctionKey,grid:correctionKey?analyses.get(correctionKey):undefined,
+    };
+  }
+  function makeRow(track){
+    const {item}=track;
     const {title,artist,cover}=item;
     const duration=Number.isFinite(item.durationSec)&&item.durationSec>0
       ? Math.floor(item.durationSec/60)+':'+String(Math.floor(item.durationSec%60)).padStart(2,'0')
@@ -282,6 +306,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       image.alt='';
       image.draggable=false;
       image.loading='lazy';
+      image.decoding='async';
       image.src=cover;
       sleeve.append(image);
     }
@@ -303,11 +328,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     const time=trackField('playlist-track__time',duration);
     const playlistControl=trackField('vinyl-dj-playlist-control');
     const actions=trackField('playlist-track__actions');
-    const correctionKey=gridKey(item);
-    const track={
-      row,name:name.title.toLocaleLowerCase(),item,playlist,number,bpm,key,playlistControl,saved:!!item.analysis,
-      analysis:catalogAnalysis(item),gridKey:correctionKey,grid:correctionKey?analyses.get(correctionKey):undefined,
-    };
+    Object.assign(track,{row,number,bpm,key,playlistControl});
     renderAnalysis(track);
     for(const deck of Object.values(decks)){
       const button=document.createElement('button');
@@ -354,38 +375,71 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       if(!event.altKey||!['ArrowUp','ArrowDown'].includes(event.key)||!canReorder())return;
       event.preventDefault();
       const after=event.key==='ArrowDown';
-      const visible=tracks.filter(entry=>!entry.row.hidden);
-      const target=visible[visible.indexOf(track)+(after?1:-1)];
+      const target=visibleTracks[track.visibleIndex+(after?1:-1)];
       if(target){
         void moveTrack(track,target,after);
         grip.focus({preventScroll:true});
       }
     };
-    rows.append(row);
-    return track;
+    return row;
+  }
+  function renderWindow(force=false){
+    const shortList=visibleTracks.length<=shortListLimit;
+    if(shortList&&!force)return;
+    const first=shortList?0:Math.max(0,Math.floor(rows.scrollTop/trackRowHeight)-trackOverscan);
+    const end=shortList?visibleTracks.length:Math.ceil((rows.scrollTop+rows.clientHeight)/trackRowHeight)+trackOverscan;
+    const upcoming=visibleTracks.slice(first,end);
+    const wanted=new Set(upcoming);
+    for(const track of mountedTracks){
+      if(wanted.has(track))continue;
+      // Removing the focused or dragged row during scrolling would cancel the interaction.
+      if(track.visibleIndex>=0&&(track===dragged||track.row.contains(document.activeElement))){
+        wanted.add(track);
+        upcoming.push(track);
+      }else{
+        if(track.row===dropRow)clearDropRow();
+        track.row.remove();
+      }
+    }
+    upcoming.sort((a,b)=>a.visibleIndex-b.visibleIndex);
+    const changed=upcoming.length!==mountedTracks.length||upcoming.some((track,index)=>track!==mountedTracks[index]);
+    if(!force&&!changed)return;
+    let cursor=content.firstElementChild;
+    const setSize=String(visibleTracks.length);
+    for(const track of upcoming){
+      const row=track.row??makeRow(track);
+      const index=track.visibleIndex;
+      const top=index*trackRowHeight+'px';
+      const number=String(index+1);
+      if(row.style.top!==top)row.style.top=top;
+      if(track.number.textContent!==number){track.number.textContent=number;row.setAttribute('aria-posinset',number);}
+      if(row.getAttribute('aria-setsize')!==setSize)row.setAttribute('aria-setsize',setSize);
+      if(row.parentElement!==content)reflectDeckAssignments(track);
+      if(row===cursor)cursor=cursor.nextElementSibling;
+      else content.insertBefore(row,cursor);
+    }
+    mountedTracks=upcoming;
+    if(changed)onWindowTracks(mountedTracks.map(({item,playlistControl})=>({id:item.id,playlistControl})));
+  }
+  function scheduleRows(){
+    if(!rowFrame)rowFrame=requestAnimationFrame(()=>{rowFrame=0;renderWindow();});
   }
   function refreshList(){
     const matchingKeys=new Set(filterByKeys(tracks,selectedKeys,track=>trackAnalysis(track)?.musicalKey));
     const sorted=sortByMetadata(tracks,sort,track=>{const analysis=trackAnalysis(track);return {bpm:analysis?.bpm,key:analysis?.musicalKey};});
     const visible=[];
-    let index=0;
-    let current=rows.firstElementChild;
     for(const track of sorted){
-      const {row}=track;
       const matchesStyle=!styles.length||styles.some(style=>track.item.styles?.includes(style));
-      const hidden=!matchesStyle||!matchingKeys.has(track)||!track.name.includes(query);
-      if(row.hidden!==hidden)row.hidden=hidden;
-      if(!hidden){
-        const number=String(++index);
-        if(track.number.textContent!==number)track.number.textContent=number;
-        visible.push(track);
-      }
-      if(row===current)current=current.nextElementSibling;
-      else rows.insertBefore(row,current);
+      const matches=matchesStyle&&matchingKeys.has(track)&&track.name.includes(query);
+      track.visibleIndex=matches?visible.length:-1;
+      if(matches)visible.push(track);
     }
+    visibleTracks=visible;
+    content.style.height=visible.length*trackRowHeight+'px';
+    renderWindow(true);
     onVisibleTracks({
-      tracks:visible.map(({item,playlistControl})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||'',playlistControl})),
-      positions:visible.map(({row})=>row.offsetTop),
+      tracks:visible.map(({item})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||''})),
+      positions:visible.map((_,index)=>index*trackRowHeight),
     });
   }
   async function loadCatalogTrack(track,deck,button){
@@ -434,19 +488,18 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     analysisStatus.textContent='';
     if(savingEnabled!==undefined)canSaveAnalysis=savingEnabled;
     endDrag();
-    rows.replaceChildren();
+    for(const track of mountedTracks)track.visibleIndex=-1;
     tracks.length=0;
-    for(const item of items){
-      const track=makeRow(item);
-      tracks.push(track);
-      reflectDeckAssignments(track);
-    }
+    for(const item of items)tracks.push(makeTrack(item));
     rows.scrollTop=0;
     publishKeyValues();
     refreshList();
     empty.hidden=tracks.length>0;
     analysisControls.hidden=!tracks.length;
   }
+  const resizeRows=new ResizeObserver(scheduleRows);
+  resizeRows.observe(rows);
+  rows.addEventListener('scroll',scheduleRows,{passive:true,signal:deckListeners.signal});
   for(const [deck,wave] of waveTargets){
     wave.ondragover=event=>{
       if(!dragged)return;
@@ -469,7 +522,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     deck.audio.addEventListener('loadedmetadata',()=>{
       const current=trackIdsByFile.get(deck.currentFile());
       if(previous===current)return;
-      for(const track of tracks)if(track.item.id===current||track.item.id===previous)reflectDeckAssignments(track);
+      for(const track of mountedTracks)if(track.item.id===current||track.item.id===previous)reflectDeckAssignments(track);
       previous=current;
     },{signal:deckListeners.signal});
     deck.ui('files').hidden=true;
@@ -483,8 +536,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     filterStyles(values){styles=values;refreshList();},
     setTrackFilter(nextSort,keys){
       sort=nextSort;selectedKeys=keys;
-      refreshList();rows.scrollTop=0;
+      rows.scrollTop=0;refreshList();
     },
-    dispose(){disposed=true;unsubscribeGrid();batch?.abort();deckListeners.abort();endDrag();},
+    dispose(){disposed=true;unsubscribeGrid();batch?.abort();deckListeners.abort();resizeRows.disconnect();cancelAnimationFrame(rowFrame);endDrag();},
   };
 }
