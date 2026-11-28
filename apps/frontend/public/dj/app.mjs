@@ -2,7 +2,7 @@ import {channelStrip} from './mixer.mjs?v=loop-controls';
 import {createDeck} from './deck.mjs?v=loop-continuity';
 import {PhaseSync} from './phase-sync.mjs';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
-import {connectLibrary} from './library.mjs?v=playlist-controls';
+import {connectLibrary} from './library.mjs?v=catalog-render';
 import {installDjLanguage} from './language.mjs?v=loop-controls';
 import {installDjPopups} from './popups.mjs?v=loop-controls';
 import {installDjRecorder} from './recorder.mjs?v=drafts';

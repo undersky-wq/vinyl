@@ -81,7 +81,7 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
         visible.analysis=result;
         renderAnalysis(visible);
         publishKeyValues();
-        refreshList();
+        if(sort||selectedKeys.length)refreshList();
       }
     }
     if(disposed||!canSaveAnalysis||track.saved||!item.audioFileId||!item.audioRevision)return true;
@@ -350,9 +350,11 @@ export function connectLibrary(root,decks,notice,{parseKey,filterByKeys,sortByMe
     for(const track of sorted){
       const {row}=track;
       const matchesStyle=!styles.length||styles.some(style=>track.item.styles?.includes(style));
-      row.hidden=!matchesStyle||!matchingKeys.has(track)||!track.name.includes(query);
-      if(!row.hidden){
-        track.number.textContent=String(++index);
+      const hidden=!matchesStyle||!matchingKeys.has(track)||!track.name.includes(query);
+      if(row.hidden!==hidden)row.hidden=hidden;
+      if(!hidden){
+        const number=String(++index);
+        if(track.number.textContent!==number)track.number.textContent=number;
         visible.push(track);
       }
       if(row===current)current=current.nextElementSibling;

@@ -67,9 +67,7 @@ main button:enabled:hover,main select:enabled:hover {
 .play:not([data-playing]) .pause-symbol,.play[data-playing] .play-symbol { display:none; }
 .wave-playback-row .loop-controls button { display:grid;place-items:center;width:24px;padding:0; }
 .loop-controls button svg { display:block;width:14px;height:14px; }
-.wave-playback-row .loop-controls [data-control=loop-toggle] { width:38px; }
-.loop-controls [data-control=loop-toggle] svg { width:34px;height:24px; }
-.loop-controls [data-control=loop-toggle] text { font-size:10px;font-weight:600;font-variant-numeric:tabular-nums; }
+.wave-playback-row .loop-controls [data-control=loop-toggle] { width:28px;font-variant-numeric:tabular-nums; }
 main .sync-controls button[aria-pressed=true],
 main .loop-controls [data-control=loop-toggle][aria-pressed=true] {
   background:none;color:var(--dj-accent,#7431aa);
