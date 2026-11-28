@@ -80,7 +80,6 @@ main .loop-controls.is-looping .dj-choice summary {
 .mixer .mixer-channel { gap:var(--mixer-row-gap); }
 .mixer .channel-knobs { row-gap:var(--mixer-row-gap); }
 .mixer .channel-knobs .eq-control { row-gap:calc(var(--mixer-row-gap) / 3); }
-.mixer .channel-knobs .eq-control .eq-dial { width:24px;height:24px; }
 .mixer .mixer-channel>strong,.mixer .channel-knobs .eq-control>:is(span:first-child,output) { line-height:1.3; }
 .mixer .meter-scale { flex:1;height:auto;min-height:0; }
 .mixer .meter-segment { flex:1 1 0; }
@@ -101,6 +100,8 @@ main .dj-recorder button { display:grid;place-items:center;width:var(--mixer-con
   }
   .mixer-channel:first-child>strong { left:var(--mixer-row-gap); }
   .mixer-channel:last-child>strong { right:var(--mixer-row-gap); }
+  .mixer .channel-knobs .gain-control { grid-template-columns:auto auto;gap:1px 3px; }
+  .mixer .gain-control .eq-dial { grid-column:1/-1; }
   .mixer .channel-fader input[type=range] { flex:none;height:var(--dj-fader-length); }
 }
 .wave-area.is-library-drop-target { outline:1px dashed var(--ink);outline-offset:-1px; }
