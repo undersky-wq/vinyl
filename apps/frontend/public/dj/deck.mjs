@@ -1,5 +1,5 @@
 import {waveformBands,paintSpectrum} from './spectrum.mjs';
-import {trackGain} from './mixer.mjs';
+import {trackGain} from './mixer.mjs?v=loop-controls';
 
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
@@ -7,6 +7,7 @@ import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
 import {LoopTransport} from './loop-transport.mjs';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES} from './analysis-store.mjs';
 import {deckAudioContext} from './audio-context.mjs';
+const loopLengths=[1,2,4,8,16,32];
 export function createDeck(root,id,notice){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
 const $=name=>controls.get(name);
@@ -289,7 +290,8 @@ function syncLoop(){
 function renderLoop(){
   const loop=state.loop;
   const toggle=$('loop-toggle');
-  const label=loop?'Выйти из лупа':'Включить луп';
+  const beats=state.loopBeats;
+  const label=(loop?'Выйти из лупа':'Включить луп')+' · долей: '+beats;
   if(toggle.dataset.djLabel!==label){
     toggle.dataset.djLabel=label;
     toggle.setAttribute('aria-label',label);
@@ -297,8 +299,9 @@ function renderLoop(){
   }
   toggle.classList.toggle('active',!!loop);
   toggle.setAttribute('aria-pressed',String(!!loop));
-  toggle.parentElement.classList.toggle('is-looping',!!loop);
-  $('loop-status').textContent=loop?state.loopBeats+' долей · '+loop.start.toFixed(2)+'–'+loop.end.toFixed(2)+' с · буферный луп, виниловый тон':'Выбери длину в долях';
+  $('loop-length').textContent=String(beats);
+  $('loop-shorter').disabled=beats===loopLengths[0];
+  $('loop-longer').disabled=beats===loopLengths.at(-1);
   syncAudioUI();
 }
 function syncAudioUI(){const native=!!audio.range||!!audio.syncLocked;$('pitch').disabled=native;$('pitch').checked=audio.preservesPitch;$('pitch').title=native?'Луп / точный SYNC: виниловая скорость, высота меняется вместе с темпом.':'';}
@@ -407,13 +410,13 @@ window.addEventListener('blur',cancelHold);
 const hidden=()=>{if(document.hidden)cancelHold();};document.addEventListener('visibilitychange',hidden);
 $('overview').onclick=e=>{const rect=$('overview').getBoundingClientRect();jumpTo((e.clientX-rect.left)/rect.width*(audio.duration||0));};
 $('loop-toggle').onclick=()=>{if(state.loop){state.loop=null;syncLoop();drawWave();}else activateLoop();};
-$('loop-size').onchange=e=>{
-  const beats=Number(e.target.value);
+function stepLoop(direction){
+  const beats=loopLengths[loopLengths.indexOf(state.loopBeats)+direction];
+  if(beats===undefined)return;
   if(state.loop){
     const active=audio.pendingLoop?audio.range:state.loop;
     const resized=resizeLoop(active,state.bpm,beats,audio.duration,audio.currentTime);
     if(!resized){
-      e.target.value=String(state.loopBeats);
       notice('До конца трека недостаточно долей для такого лупа.');
       return;
     }
@@ -421,7 +424,10 @@ $('loop-size').onchange=e=>{
   }
   state.loopBeats=beats;
   if(state.loop){syncLoop();drawWave();}
-};
+  else renderLoop();
+}
+$('loop-shorter').onclick=()=>stepLoop(-1);
+$('loop-longer').onclick=()=>stepLoop(1);
 function moveGrid(offset){state.offset=offset;state.gridManual=true;state.loop=null;syncLoop();syncGrid();publishCorrection();drawWave();}
 $('grid-here').onclick=()=>moveGrid(audio.currentTime);$('grid-left').onclick=()=>moveGrid(state.offset-.01);$('grid-right').onclick=()=>moveGrid(state.offset+.01);
 function makeDemo(){const sr=22050,seconds=24,length=sr*seconds,buffer=new ArrayBuffer(44+length*2),v=new DataView(buffer);const text=(offset,s)=>[...s].forEach((c,i)=>v.setUint8(offset+i,c.charCodeAt()));text(0,'RIFF');v.setUint32(4,36+length*2,true);text(8,'WAVE');text(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);text(36,'data');v.setUint32(40,length*2,true);
@@ -493,7 +499,7 @@ tapButton.onclick=event=>{
   }
 };
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
-setVolume(.7);setRate(1);setBpm(null,'');drawWave();
+setVolume(.7);setRate(1);setBpm(null,'');renderLoop();drawWave();
 return {id,root,audio,loadFile,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
 getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
 dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;resetTapTempo();cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};

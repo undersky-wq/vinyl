@@ -50,7 +50,6 @@ footer{padding:16px 0;font-size:9px}#notice{position:fixed;left:50%;bottom:18px;
 .wave-playback-row .transport,.wave-playback-row .loop-controls{flex:none;flex-wrap:nowrap;gap:4px}
 .phase-controls button,.wave-playback-row button,.wave-playback-row select{height:24px;padding:2px 6px;font-size:10px;white-space:nowrap}
 .wave-playback-row .play{min-width:90px}
-.wave-playback-row .loop-controls label,.wave-playback-row [data-control=loop-status]{display:none}
 header{padding-bottom:6px}
 header .tagline,header .local,.session-info,.deck .panel-top [data-control=play-state],.deck .cover,.deck .spectrum-legend,.deck .wave-toolbar>span:first-child,.tempo-fader .control-label label{display:none}
 .deck{gap:5px;padding:8px}

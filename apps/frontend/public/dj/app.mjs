@@ -1,10 +1,10 @@
-import {channelStrip} from './mixer.mjs';
-import {createDeck} from './deck.mjs';
+import {channelStrip} from './mixer.mjs?v=loop-controls';
+import {createDeck} from './deck.mjs?v=loop-controls';
 import {PhaseSync} from './phase-sync.mjs';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
 import {connectLibrary} from './library.mjs?v=playlist-controls';
-import {installDjLanguage} from './language.mjs';
-import {installDjPopups} from './popups.mjs';
+import {installDjLanguage} from './language.mjs?v=loop-controls';
+import {installDjPopups} from './popups.mjs?v=loop-controls';
 import {installDjRecorder} from './recorder.mjs?v=drafts';
 export function mountDj(root, libraryRoot, metadata){
 const $=id=>root.querySelector('#'+id);

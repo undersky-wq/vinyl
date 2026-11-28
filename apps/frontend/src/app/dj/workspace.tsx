@@ -140,10 +140,11 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const moduleUrl = '/dj/app.mjs?v=recording-drafts';
+    const version = '?v=loop-controls';
+    const moduleUrl = '/dj/app.mjs' + version;
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
-        const response = await fetch(file, { signal });
+        const response = await fetch(file + version, { signal });
         if (!response.ok) throw Error('DJ asset could not be loaded');
         return response.text();
       }));

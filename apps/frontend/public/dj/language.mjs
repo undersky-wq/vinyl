@@ -57,6 +57,8 @@ const labels=new Map(Object.entries({
   'Запись пуста.':'The recording is empty.',
   'Не удалось начать запись сета.':'Could not start recording.',
   'Длина лупа':'Loop length',
+  'Уменьшить длину лупа':'Shorten loop',
+  'Увеличить длину лупа':'Lengthen loop',
   'Привязка перемотки':'Seek snapping',
   'Громкость':'Volume',
   'Тональность трека':'Track key',
@@ -112,6 +114,8 @@ const labels=new Map(Object.entries({
 }));
 
 const dynamicLabels=[
+  [/^(Включить луп|Выйти из лупа) · долей: (\d+)$/u,
+    (_,action,beats)=>labels.get(action)+' · '+beats+(beats==='1'?' beat':' beats')],
   [/^(Анализ|Анализ завершён|Анализ остановлен): (\d+\/\d+)(?: · не обработано: (\d+))?$/u,
     (_,message,count,failed)=>labels.get(message)+': '+count+(failed?' · failed: '+failed:'')],
   [/^Дека ([AB])$/u,'Deck $1'],

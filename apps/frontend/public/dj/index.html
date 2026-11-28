@@ -23,13 +23,19 @@
   </div>
 </div>
 <canvas class="overview" id="overview" aria-label="Обзор всего трека"></canvas><div class="grid-editor" aria-label="Сетка и привязка"><div class="grid-controls"><label class="snap-toggle"><input id="snap" type="checkbox"><span>snap</span></label><select id="snap-size" aria-label="Привязка перемотки"><option value="1">1 доля</option><option value="4">1 такт</option></select><button id="grid-here" disabled>1-я доля здесь</button><button id="grid-left" aria-label="Сдвинуть сетку влево" disabled>← 10 мс</button><button id="grid-right" aria-label="Сдвинуть сетку вправо" disabled>10 мс →</button></div><p class="grid-status" id="grid-status">Сетка появится после анализа BPM</p></div>
-<div class="loop-controls">
-  <label for="loop-size">LOOP · доли</label>
-  <select id="loop-size"><option>1</option><option>2</option><option selected>4</option><option>8</option><option>16</option><option>32</option></select>
-  <button id="loop-toggle" aria-pressed="false" aria-label="Включить луп" data-dj-label="Включить луп" title="Включить луп" disabled>
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4 M21 6H7a4 4 0 0 0-4 4v1 M7 22l-4-4 4-4 M3 18h14a4 4 0 0 0 4-4v-1"/></svg>
+<div class="loop-controls" role="group" aria-label="Длина лупа">
+  <button type="button" id="loop-shorter" aria-label="Уменьшить длину лупа" title="Уменьшить длину лупа">
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5 3.5 8 7 11.5 M4 8h8.5"/></svg>
   </button>
-  <span id="loop-status">Выбери длину в долях</span>
+  <button type="button" id="loop-toggle" aria-pressed="false" aria-label="Включить луп · долей: 4" title="Включить луп · долей: 4" disabled>
+    <svg viewBox="0 0 34 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="m26 2 4 4-4 4 M30 6H9a5 5 0 0 0-5 5v1 M8 22l-4-4 4-4 M4 18h21a5 5 0 0 0 5-5v-1"/>
+      <text id="loop-length" x="17" y="12" dominant-baseline="central" text-anchor="middle" fill="currentColor" stroke="none">4</text>
+    </svg>
+  </button>
+  <button type="button" id="loop-longer" aria-label="Увеличить длину лупа" title="Увеличить длину лупа">
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5 12.5 8 9 11.5 M3.5 8H12"/></svg>
+  </button>
 </div>
 <input id="seek" class="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Позиция в треке" disabled><div class="time"><span id="elapsed">00:00</span><span id="duration">00:00</span></div>
 <div class="sync-controls"><button id="master" aria-pressed="false">master</button><button id="sync">sync</button><span id="sync-status">Совместить BPM и доли</span></div>

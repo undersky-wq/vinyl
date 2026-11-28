@@ -2,7 +2,7 @@ function wrapSelect(select){
   const picker=document.createElement('details');
   picker.className='dj-choice';
   const trigger=document.createElement('summary');
-  const label=select.dataset.control==='loop-size'?'Длина лупа':'Привязка перемотки';
+  const label='Привязка перемотки';
   trigger.setAttribute('aria-label',label);
   trigger.title=label;
   const menu=document.createElement('div');
@@ -70,7 +70,7 @@ function wrapSelect(select){
 }
 
 export function installDjPopups(root){
-  const controls=Array.from(root.querySelectorAll('[data-control=loop-size],[data-control=snap-size]'),wrapSelect);
+  const controls=Array.from(root.querySelectorAll('[data-control=snap-size]'),wrapSelect);
   const popups=[...controls.map(({picker})=>picker),...root.querySelectorAll('.wave-track-tempo')];
   const listeners=new AbortController();
   const {signal}=listeners;

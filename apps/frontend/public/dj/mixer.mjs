@@ -67,7 +67,11 @@ export function channelStrip(deck) {
   function addKnob(nameText, accessibleName, minimum, onChange) {
     const isEq=minimum===EQ_KILL;
     const label = document.createElement('label'); label.className='eq-control';
+    const caption = document.createElement('span'); caption.className='eq-caption';
     const name = document.createElement('span'); name.textContent=nameText;
+    const readout = document.createElement('span'); readout.className='eq-caption-value';
+    readout.setAttribute('aria-hidden','true');
+    caption.append(name,readout);
     const dial = document.createElement('span'); dial.className='eq-dial';
     dial.innerHTML=`<i></i>
       <svg class="eq-dial-arc" viewBox="0 0 32 32" aria-hidden="true">
@@ -77,7 +81,6 @@ export function channelStrip(deck) {
     const input = document.createElement('input');
     input.type='range'; input.min=minimum; input.max=12; input.step=isEq ? .25 : .5; input.value=0;
     input.setAttribute('aria-label',accessibleName+' · дека '+deck.id);
-    const readout=document.createElement('output');
     let displayedValue=0;
     // A quadratic cut gives more travel to fine adjustments near 0 dB.
     const cutPosition=db=>-Math.sqrt(db/EQ_KILL);
@@ -89,9 +92,12 @@ export function channelStrip(deck) {
       const span=displayedValue<0?-minimum:12;
       const position=isEq&&displayedValue<0?cutPosition(displayedValue):displayedValue/span;
       dial.style.setProperty('--dj-eq-position',String(position));
-      readout.textContent=isEq&&db===EQ_KILL?'−∞':(db>0?'+':'')+db;
-      input.setAttribute('aria-valuetext',readout.textContent+' dB');
+      const amount=isEq&&db===EQ_KILL?'−∞':(db>0?'+':'')+db;
+      readout.textContent=amount+' dB';
+      input.setAttribute('aria-valuetext',readout.textContent);
     }
+    const showValue=()=>label.setAttribute('data-adjusting','');
+    const hideValue=()=>label.removeAttribute('data-adjusting');
     let drag;
     input.onpointerdown=e=>{
       if(e.button!==0)return;
@@ -101,19 +107,25 @@ export function channelStrip(deck) {
       input.setPointerCapture(e.pointerId);
       const position=isEq&&displayedValue<0?cutPosition(displayedValue)*EQ_CUT_TRAVEL:displayedValue*PIXELS_PER_DB;
       drag={y:e.clientY,position};
+      showValue();
     };
-    input.onblur=input.onkeydown=()=>input.removeAttribute('data-pointer-focus');
+    input.onblur=()=>{input.removeAttribute('data-pointer-focus');hideValue();};
+    input.onkeydown=e=>{
+      input.removeAttribute('data-pointer-focus');
+      if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','PageUp','PageDown'].includes(e.key))showValue();
+    };
+    input.onkeyup=hideValue;
     input.onpointermove=e=>{
       if(!drag||!input.hasPointerCapture(e.pointerId))return;
       const position=drag.position+drag.y-e.clientY;
       const db=isEq&&position<0?EQ_KILL*(position/EQ_CUT_TRAVEL)**2:position/PIXELS_PER_DB;
       update(db);
     };
-    input.onpointerup=input.onpointercancel=input.onlostpointercapture=()=>{drag=null;};
+    input.onpointerup=input.onpointercancel=input.onlostpointercapture=()=>{drag=null;hideValue();};
     input.oninput=()=>update(Number(input.value));
     input.ondblclick=()=>update(0);
     if(nameText==='gain')deck.root.addEventListener('trackgain',event=>update(event.detail));
-    dial.append(input);label.append(name,dial,readout);knobs.append(label);update(0);
+    dial.append(input);label.append(caption,dial);knobs.append(label);update(0);
     return label;
   }
   addKnob('gain','Gain',-12,db=>deck.audio.setGain(db)).classList.add('gain-control');
