@@ -1,12 +1,12 @@
 import {waveformBands,paintSpectrum} from './spectrum.mjs';
-import {trackGain} from './mixer.mjs?v=loop-controls';
+import {trackGain} from './mixer.mjs?v=standard-eq';
 
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
-import {quantizePosition,WaveHold,syncPosition} from './wave-interaction.mjs';
-import {LoopTransport} from './loop-transport.mjs?v=loop-continuity';
+import {WaveHold,syncPosition} from './wave-interaction.mjs';
+import {LoopTransport} from './loop-transport.mjs?v=extend-live-loop';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
-import {deckAudioContext} from './audio-context.mjs';
+import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 const loopLengths=[1,2,4,8,16,32];
 export function createDeck(root,id,notice){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
@@ -80,6 +80,17 @@ async function loadFile(source,metadata,autoplay){
 function selectTrack(index,autoplay){
   const file=state.tracks[index];
   if(file)return loadFile(file,undefined,autoplay);
+}
+function loadLocalFiles(files){
+  const tracks=[...files].filter(file=>file.size>0&&(file.type.startsWith('audio/')||/\.(mp3|wav|ogg|opus|m4a|aac|flac|aiff?)$/i.test(file.name)));
+  if(!tracks.length){
+    notice('Выбери аудиофайл, например MP3 или WAV.');
+    return;
+  }
+  const start=state.tracks.length;
+  state.tracks.push(...tracks);
+  renderQueue();
+  return selectTrack(start);
 }
 function currentFile(){return state.tracks[state.index];}
 function showTrackIdentity(file){
@@ -283,6 +294,7 @@ function syncGrid(){
   const usable=state.bpm>0&&Number.isFinite(audio.duration);
   $('bpm-half').disabled=!state.bpm||state.bpm/2<40;$('bpm-double').disabled=!state.bpm||state.bpm*2>300;
   for(const name of ['grid-here','grid-left','grid-right'])$(name).disabled=!usable;
+  $('beat-back').disabled=$('beat-forward').disabled=!usable||audio.duration<=0;
   $('loop-toggle').disabled=!usable||!audio.buffer;
   $('grid-status').textContent=state.bpm?'Сетка '+formatBpm(state.bpm)+' BPM · сдвиг '+state.offset.toFixed(3)+' с'+(state.gridManual||state.bpmSource==='manual'?' · вручную':' · авто'):'Сетка появится после анализа BPM';
 }
@@ -317,7 +329,6 @@ function activateLoop(){
   state.loop=next;syncLoop();drawWave();
 }
 function seekTo(value){if(state.loop){state.loop=null;syncLoop();}audio.currentTime=Math.max(0,Math.min(audio.duration||0,value));drawWave();}
-function snapped(value){return $('snap').checked?quantizePosition(value,state.bpm,state.offset,audio.duration,Number($('snap-size').value)):Math.max(0,Math.min(audio.duration||0,value));}
 function syncTo(reference){
   if(!state.bpm||!reference.originalBpm||!reference.bpm){notice('Для SYNC сначала загрузи и проанализируй оба трека.');return false;}
   const rate=reference.bpm/state.bpm;
@@ -382,13 +393,25 @@ $('wave').addEventListener('wheel',e=>{e.preventDefault();changeZoom(state.zoom+
 const hold=new WaveHold();
 function jumpTo(position,playing=!audio.paused){
   if(position===null)return;
-  if(state.loop){state.loop=null;syncLoop();}
-  const target=state.bpm?snapped(position):Math.max(0,Math.min(audio.duration||0,position));
+  seekPlayback(Math.max(0,Math.min(audio.duration||0,position)),playing);
+}
+function seekPlayback(target,playing){
   if(target===null)return;
-  if(!syncEngine?.jump(id,target,playing,$('snap').checked?Number($('snap-size').value):1)){
+  if(state.loop){state.loop=null;syncLoop();}
+  if(!syncEngine?.jump(id,target,playing)){
     seekTo(target);if(playing&&audio.paused)play();
   }
   drawWave();
+}
+function jumpBeat(direction){
+  if(state.holding||!(state.bpm>0)||!Number.isFinite(audio.duration)||!(audio.duration>0))return;
+  const playing=!audio.paused;
+  const current=audio.currentTime;
+  const beat=60/state.bpm;
+  const gridPosition=(current-state.offset)/beat;
+  const nextBeat=direction<0?Math.ceil(gridPosition-1e-7)-1:Math.floor(gridPosition+1e-7)+1;
+  const target=playing?current+direction*beat:state.offset+nextBeat*beat;
+  seekPlayback(Math.max(0,Math.min(audio.duration-.00001,target)),playing);
 }
 function heldPosition(value){
   const loop=audio.range??state.loop;
@@ -406,8 +429,7 @@ function finishHold(event,cancelled=false){
   if(!cancelled&&ended.click&&!state.loop){
     jumpTo(ended.target,resume);
   }else if(!cancelled){
-    if(ended.moved)audio.currentTime=heldPosition(ended.target);
-    else if(ended.click)audio.currentTime=heldPosition(snapped(ended.target)??ended.target);
+    if(ended.moved||ended.click)audio.currentTime=heldPosition(ended.target);
     if(resume&&!syncEngine?.resumeHeldDeck(id,audio.currentTime)){
       audio.play().catch(()=>notice('Не удалось продолжить воспроизведение.'));
     }
@@ -417,7 +439,6 @@ function finishHold(event,cancelled=false){
 function cancelHold(){if(hold.active)finishHold({pointerId:hold.active.pointerId,clientX:hold.active.x},true);}
 $('wave').onpointerdown=e=>{
   if(e.button!==0||!state.peaks||hold.active)return;
-  if($('snap').checked&&!state.bpm){notice('Дождись анализа BPM или задай его вручную — затем клик попадёт в долю.');return;}
   e.preventDefault();const rect=$('wave').getBoundingClientRect();
   const wasPlaying=!audio.paused,time=audio.currentTime;
   hold.begin({pointerId:e.pointerId,x:e.clientX,time,view:state.view,width:rect.width,left:rect.left,playing:wasPlaying,now:performance.now()});
@@ -457,9 +478,11 @@ function makeDemo(){const sr=22050,seconds=24,length=sr*seconds,buffer=new Array
   for(let i=0;i<length;i++){const t=i/sr,beat=t%.5,hat=t%.25,step=Math.floor(t/.25),freq=[110,110,130.81,98,110,164.81,130.81,98][step%8];const kick=Math.sin(2*Math.PI*(45*beat+85*.025*(1-Math.exp(-beat/.025))))*Math.exp(-beat*22)*.55;const bass=Math.sin(2*Math.PI*freq*t)*Math.exp(-(t%.25)*13)*.19;const noise=(Math.sin(i*12.9898)*43758.5453)%1;const sample=(kick+bass+noise*Math.exp(-hat*120)*.06)*Math.min(1,t*10,(seconds-t)*6);v.setInt16(44+i*2,Math.max(-1,Math.min(1,sample))*32767,true);}
   return new File([buffer],'Airdeck — Night motion (120 BPM).wav',{type:'audio/wav'});
 }
-$('files').onchange=e=>{const files=[...e.target.files];if(!files.length)return;const start=state.tracks.length;state.tracks.push(...files);renderQueue();selectTrack(start);e.target.value='';};
+$('files').onchange=e=>{if(e.target.files.length)void loadLocalFiles(e.target.files);e.target.value='';};
 $('demo').onclick=()=>{let index=state.tracks.indexOf(state.demoFile);if(index<0){state.demoFile=makeDemo();state.tracks.push(state.demoFile);index=state.tracks.length-1;}selectTrack(index,true);};
 $('play').onclick=toggle;$('stop').onclick=()=>{cancelHold();pause();audio.currentTime=0;};$('previous').onclick=()=>selectTrack(state.index-1,!audio.paused);$('next').onclick=()=>selectTrack(state.index+1,!audio.paused);
+$('beat-back').onclick=()=>jumpBeat(-1);
+$('beat-forward').onclick=()=>jumpBeat(1);
 $('rate').oninput=e=>setRate(1+Number(e.target.value)/100);$('volume').oninput=e=>setVolume(Number(e.target.value)/100);$('reset-rate').onclick=()=>setRate(1);$('pitch').onchange=e=>{pitchLock=e.target.checked;audio.preservesPitch=pitchLock;syncAudioUI();};
 $('seek').oninput=e=>{if(Number.isFinite(audio.duration))jumpTo(Number(e.target.value)/100*audio.duration);};
 audio.addEventListener('loadedmetadata',()=>{$('duration').textContent=format(audio.duration);$('seek').disabled=!Number.isFinite(audio.duration);syncGrid();});
@@ -478,7 +501,7 @@ for(const [label,step] of [['−',-.25],['+',.25]]){
   };
   if(step<0)$('reset-rate').before(button);else $('reset-rate').after(button);
 }
-$('bpm-original').oninput=e=>{const value=Number(e.target.value);if(Number.isFinite(value)&&value>=40&&value<=300){setBpm(value,'manual');publishCorrection();}else{state.bpm=null;state.bpmSource='';$('bpm-status').textContent='Введи BPM от 40 до 300';refreshSpeed();}};
+$('bpm-original').oninput=e=>{const value=Number(e.target.value);if(Number.isFinite(value)&&value>=40&&value<=300){setBpm(value,'manual');publishCorrection();}else{state.bpm=null;state.bpmSource='';$('bpm-status').textContent='Введи BPM от 40 до 300';syncGrid();refreshSpeed();}};
 for(const [name,factor]of [['bpm-half',.5],['bpm-double',2]])$(name).onclick=()=>{if(state.bpm&&state.bpm*factor>=40&&state.bpm*factor<=300){setBpm(state.bpm*factor,'manual');publishCorrection();}};
 const tapCount=$('bpm-tap-count');
 const tapIntervals=[];
@@ -523,7 +546,7 @@ tapButton.onclick=event=>{
 };
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
 setVolume(.7);setRate(1);setBpm(null,'');renderLoop();drawWave();
-return {id,root,audio,loadFile,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
+return {id,root,audio,loadFile,loadLocalFiles,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
 getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
 dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;resetTapTempo();cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
 }

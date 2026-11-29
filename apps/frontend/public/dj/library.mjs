@@ -1,6 +1,6 @@
 import {formatBpm} from './tempo.mjs';
 import {analyses,analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatalogAnalysis,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
-import {deckAudioContext} from './audio-context.mjs';
+import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 
 const trackRowHeight=52;
 const trackOverscan=5;

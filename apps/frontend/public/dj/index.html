@@ -14,7 +14,7 @@
 <div class="wave-toolbar"><span>WAVEFORM</span><span class="spectrum-legend"><i>Низ</i><i>Середина</i><i>Верх</i></span><button id="zoom-out" aria-label="Уменьшить волну">−</button><input id="zoom" aria-label="Масштаб волны" type="range" min="1" max="6" value="3"><button id="zoom-in" aria-label="Увеличить волну">+</button><output id="zoom-value">16 долей</output></div>
 <div class="wave-area">
   <canvas id="wave" aria-label="Волна трека"></canvas>
-  <div class="wave-placeholder" id="wave-placeholder">ЗАГРУЗИ ТРЕК ДЛЯ WAVEFORM</div>
+  <div class="wave-placeholder" id="wave-placeholder">ПЕРЕТАЩИ АУДИОФАЙЛ ИЛИ ВЫБЕРИ ТРЕК</div>
   <div class="wave-loading" id="wave-loading" hidden>
     <div class="wave-loading-readout">
       <div class="wave-loading-caption"><span id="wave-loading-stage" role="status"></span><span id="wave-loading-amount" aria-hidden="true"></span></div>
@@ -22,7 +22,21 @@
     </div>
   </div>
 </div>
-<canvas class="overview" id="overview" aria-label="Обзор всего трека"></canvas><div class="grid-editor" aria-label="Сетка и привязка"><div class="grid-controls"><label class="snap-toggle"><input id="snap" type="checkbox"><span>snap</span></label><select id="snap-size" aria-label="Привязка перемотки"><option value="1">1 доля</option><option value="4">1 такт</option></select><button id="grid-here" disabled>1-я доля здесь</button><button id="grid-left" aria-label="Сдвинуть сетку влево" disabled>← 10 мс</button><button id="grid-right" aria-label="Сдвинуть сетку вправо" disabled>10 мс →</button></div><p class="grid-status" id="grid-status">Сетка появится после анализа BPM</p></div>
+<canvas class="overview" id="overview" aria-label="Обзор всего трека"></canvas>
+<div class="grid-editor" role="group" aria-label="Сетка ритма">
+  <div class="grid-controls">
+    <button type="button" id="grid-left" aria-label="Сдвинуть сетку на 10 мс влево" title="Сдвинуть сетку на 10 мс влево" disabled>
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5 3.5 8 7 11.5 M4 8h8.5"/></svg>
+    </button>
+    <button type="button" id="grid-here" aria-label="Начало такта здесь" title="Начало такта здесь" disabled>
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M2.5 3v10" stroke-width="2"/><path d="M6 6v4m3.5-4v4m3.5-4v4" stroke-width="1.5"/></svg>
+    </button>
+    <button type="button" id="grid-right" aria-label="Сдвинуть сетку на 10 мс вправо" title="Сдвинуть сетку на 10 мс вправо" disabled>
+      <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5 12.5 8 9 11.5 M3.5 8H12"/></svg>
+    </button>
+  </div>
+  <p class="grid-status" id="grid-status">Сетка появится после анализа BPM</p>
+</div>
 <div class="loop-controls" role="group" aria-label="Длина лупа">
   <button type="button" id="loop-shorter" aria-label="Уменьшить длину лупа" title="Уменьшить длину лупа">
     <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5 3.5 8 7 11.5 M4 8h8.5"/></svg>
@@ -38,8 +52,14 @@
 <div class="sync-controls"><button id="master" aria-pressed="false">master</button><button id="sync">sync</button><span id="sync-status">Совместить BPM и доли</span></div>
 <div class="transport">
   <button id="previous" class="square" aria-label="Предыдущий трек" disabled>⏮</button>
+  <button type="button" id="beat-back" class="beat-jump" aria-label="На одну долю назад" title="На одну долю назад" disabled>
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4.5 3.5 8 7 11.5 M4 8h8.5"/></svg>
+  </button>
   <button id="play" class="play" aria-label="Играть" data-dj-label="Играть" disabled>
     <svg viewBox="0 0 16 16" aria-hidden="true"><path class="play-symbol" d="M3 1v14l12-7Z"/><path class="pause-symbol" d="M3 2h3v12H3zM10 2h3v12h-3z"/></svg>
+  </button>
+  <button type="button" id="beat-forward" class="beat-jump" aria-label="На одну долю вперёд" title="На одну долю вперёд" disabled>
+    <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5 12.5 8 9 11.5 M3.5 8H12"/></svg>
   </button>
   <button id="stop" class="square" aria-label="Остановить" disabled>■</button>
   <button id="next" class="square" aria-label="Следующий трек" disabled>⏭</button>

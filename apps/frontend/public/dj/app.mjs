@@ -1,14 +1,17 @@
-import {channelStrip} from './mixer.mjs?v=loop-controls';
-import {createDeck} from './deck.mjs?v=library-bpm';
+import {channelStrip} from './mixer.mjs?v=standard-eq';
+import {createDeck} from './deck.mjs?v=grid-buttons';
 import {PhaseSync} from './phase-sync.mjs';
-import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs';
-import {connectLibrary} from './library.mjs?v=library-window';
-import {installDjLanguage} from './language.mjs?v=loop-controls';
-import {installDjPopups} from './popups.mjs?v=loop-controls';
-import {installDjRecorder} from './recorder.mjs?v=drafts';
+import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=align-grid-buttons';
+import {connectLibrary} from './library.mjs?v=standard-eq';
+import {installDjLanguage} from './language.mjs?v=grid-buttons';
+import {installDjPopups} from './popups.mjs?v=grid-buttons';
+import {installDjRecorder} from './recorder.mjs?v=standard-eq';
 export function mountDj(root, libraryRoot, metadata){
 const $=id=>root.querySelector('#'+id);
 const state={noticeTimer:0,activeDeck:'A'};
+const localDrop=new AbortController();
+const dropListeners={signal:localDrop.signal};
+const isFileDrag=event=>event.dataTransfer?.types.includes('Files');
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
 const first=root.querySelector('.deck'),second=first.cloneNode(true);first.after(second);$('audio').remove();
 const decks={};
@@ -19,7 +22,33 @@ for(const [id,root]of [['A',first],['B',second]]){
   root.querySelector('.shortcut').textContent='Пробел — выбранная дека';
   const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message));decks[id]=deck;
   root.addEventListener('pointerdown',()=>selectDeck(id));root.addEventListener('focusin',()=>selectDeck(id));
+  root.addEventListener('dragover',event=>{
+    if(!isFileDrag(event))return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect='copy';
+    root.classList.add('is-local-drop-target');
+  },dropListeners);
+  root.addEventListener('dragleave',event=>{
+    if(!root.contains(event.relatedTarget))root.classList.remove('is-local-drop-target');
+  },dropListeners);
+  root.addEventListener('drop',event=>{
+    if(!isFileDrag(event))return;
+    event.preventDefault();
+    root.classList.remove('is-local-drop-target');
+    selectDeck(id);
+    void deck.loadLocalFiles(event.dataTransfer.files);
+  },dropListeners);
 }
+window.addEventListener('dragover',event=>{
+  if(!isFileDrag(event)||event.defaultPrevented)return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect='none';
+},dropListeners);
+window.addEventListener('drop',event=>{
+  if(!isFileDrag(event))return;
+  event.preventDefault();
+  for(const deck of Object.values(decks))deck.root.classList.remove('is-local-drop-target');
+},dropListeners);
 const mixer=document.createElement('section');mixer.className='mixer panel';mixer.setAttribute('aria-label','Микшер громкости');mixer.innerHTML='<div class="mixer-channels"></div>';
 const meters=[];
 for(const deck of Object.values(decks)){
@@ -30,7 +59,7 @@ for(const deck of Object.values(decks)){
   meters.push(meter);
 }
 first.after(mixer);
-const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts);
+const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts,metadata.createRecordingEncoder);
 const phaseStrips=Object.values(decks).map(createPhaseStrip);
 const disposePopups=installDjPopups(root);
 let masterDeck='A';
@@ -103,6 +132,7 @@ return {
   setPlaylist,
   filterStyles(values){styles=values;if(!playlist)library.filterStyles(values);},
   dispose(){
+    localDrop.abort();
     cancelAnimationFrame(frame);
     clearTimeout(state.noticeTimer);
     catalogRequest?.abort();

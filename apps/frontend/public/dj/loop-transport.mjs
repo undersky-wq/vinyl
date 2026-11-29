@@ -1,5 +1,5 @@
-import {createChannel,eqLevel} from './mixer.mjs';
-import {mixOutput} from './audio-context.mjs';
+import {createChannel,eqLevel} from './mixer.mjs?v=standard-eq';
+import {mixOutput} from './audio-context.mjs?v=standard-eq';
 import {scrubGrain} from './scrub.mjs';
 import {wrapLoop} from './beatgrid.mjs';
 // The audio renderer, rather than UI timers or media seeking, owns every seam.
@@ -156,7 +156,8 @@ export class LoopTransport extends EventTarget{
   async setLoop(range){
     this.pendingLoop=null;
     if(range&&this.range&&range.start===this.range.start&&range.end===this.range.end)return;
-    if(range&&this.running&&this.range){
+    const extending=range&&this.range&&range.start===this.range.start&&range.end>this.range.end;
+    if(range&&this.running&&this.range&&!extending){
       const buffer=makeLoopBuffer(this.context,this.buffer,range);
       const clock=this.context.currentTime;
       const position=this.positionAt(clock);

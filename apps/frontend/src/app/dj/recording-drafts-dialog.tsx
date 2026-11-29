@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
 import type { SiteLang } from '../../lib/language';
 import { listRecordingDrafts, type RecordingDraft } from './recording-drafts';
 
@@ -30,7 +31,9 @@ export function RecordingDraftsDialog({ owner, lang, onSelect, onClose }: {
   return <dialog ref={dialog} className="dj-recording-dialog" aria-labelledby="dj-drafts-title" onClose={onClose}>
     <header>
       <h2 id="dj-drafts-title">{ru ? 'Сохранённые записи' : 'Saved recordings'}</h2>
-      <button type="button" onClick={onClose} aria-label={ru ? 'Закрыть записи' : 'Close saved recordings'}>×</button>
+      <button type="button" className="dj-recording-close" onClick={onClose} aria-label={ru ? 'Закрыть записи' : 'Close saved recordings'}>
+        <X size={20} aria-hidden="true" />
+      </button>
     </header>
     {failed ? <p role="alert">{ru ? 'Не удалось открыть сохранённые записи.' : 'Could not open saved recordings.'}</p>
       : drafts === null ? <p role="status">{ru ? 'Загружаем записи…' : 'Loading recordings…'}</p>

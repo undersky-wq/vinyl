@@ -1,10 +1,19 @@
-import {deckAudioContext,mixOutput} from './audio-context.mjs';
+import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
+import {startMp3Capture} from './mp3-capture.mjs?v=standard-eq';
 
-const formats=['audio/webm;codecs=opus','audio/mp4','audio/ogg;codecs=opus'];
-const extensions={'audio/webm':'webm','audio/mp4':'m4a','audio/ogg':'ogg','audio/mpeg':'mp3'};
+const preparationVisibleMs=350;
 
-export function installDjRecorder(mixer,onRecording,notice,onDrafts){
-  if(!onRecording)return ()=>{};
+function recordingId(){
+  if(typeof crypto.randomUUID==='function')return crypto.randomUUID();
+  const bytes=crypto.getRandomValues(new Uint8Array(16));
+  bytes[6]=(bytes[6]&0x0f)|0x40;
+  bytes[8]=(bytes[8]&0x3f)|0x80;
+  const hex=Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
+export function installDjRecorder(mixer,onRecording,notice,onDrafts,createEncoder){
+  if(!onRecording||!createEncoder)return ()=>{};
   const controls=document.createElement('div');
   controls.className='dj-recorder';
   const button=document.createElement('button');
@@ -12,6 +21,10 @@ export function installDjRecorder(mixer,onRecording,notice,onDrafts){
   button.className='dj-record-button';
   const clock=document.createElement('output');
   clock.hidden=true;
+  const preparation=document.createElement('div');
+  preparation.className='dj-record-preparation';
+  preparation.setAttribute('role','status');
+  preparation.hidden=true;
   const review=document.createElement('button');
   review.type='button';
   review.className='dj-record-review';
@@ -19,7 +32,7 @@ export function installDjRecorder(mixer,onRecording,notice,onDrafts){
   review.setAttribute('data-site-tooltip','Открыть запись');
   review.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 4h7l4 4v12H7z"/><path d="M14 4v5h4M10 12v5l4-2.5z"/></svg>';
   review.hidden=true;
-  controls.append(button,clock,review);
+  controls.append(button,clock,review,preparation);
   if(onDrafts){
     const drafts=document.createElement('button');
     drafts.type='button';
@@ -40,8 +53,7 @@ export function installDjRecorder(mixer,onRecording,notice,onDrafts){
   label('Начать запись сета');
   function release(take){
     clearInterval(take.timer);
-    take.source.disconnect(take.destination);
-    for(const track of take.destination.stream.getTracks())track.stop();
+    take.controller.abort();
   }
   function finish(take){
     if(active!==take)return;
@@ -51,50 +63,59 @@ export function installDjRecorder(mixer,onRecording,notice,onDrafts){
     controls.removeAttribute('data-recording');
     label('Начать запись сета');
     clock.hidden=true;
+    preparation.hidden=true;
+    preparation.textContent='';
   }
   review.onclick=()=>{if(latest)onRecording(latest.file,latest.id,true);};
   button.onclick=async ()=>{
     if(active){
+      const take=active;
       button.disabled=true;
-      active.recorder.stop();
+      label('Подготавливаем запись…');
+      clearInterval(take.timer);
+      clock.hidden=true;
+      preparation.hidden=false;
+      preparation.textContent='Подготавливаем запись…';
+      const started=performance.now();
+      try{
+        const blob=await take.capture.stop();
+        const elapsed=performance.now()-started;
+        if(elapsed<preparationVisibleMs)await new Promise(resolve=>setTimeout(resolve,preparationVisibleMs-elapsed));
+        if(active!==take||disposed)return;
+        if(!blob.size){
+          finish(take);
+          notice('Запись пуста.');
+          return;
+        }
+        const stamp=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+        latest={id:recordingId(),file:new File([blob],'DJ set '+stamp+'.mp3',{type:'audio/mpeg'})};
+        finish(take);
+        review.hidden=false;
+        onRecording(latest.file,latest.id,false);
+      }catch{
+        if(active!==take||disposed)return;
+        finish(take);
+        notice('Ошибка записи сета.');
+      }
       return;
     }
     button.disabled=true;
+    const take=active={controller:new AbortController()};
     try{
-      if(typeof MediaRecorder==='undefined')throw Error('Unavailable');
       const context=deckAudioContext();
-      await context.resume();
-      if(disposed)return;
-      const destination=context.createMediaStreamDestination();
-      const type=formats.find(format=>MediaRecorder.isTypeSupported(format));
-      let recorder;
-      try{
-        recorder=new MediaRecorder(destination.stream,{...(type?{mimeType:type}:{}),audioBitsPerSecond:192000});
-      }catch(error){
-        for(const track of destination.stream.getTracks())track.stop();
-        throw error;
+      if(!context.audioWorklet){
+        finish(take);
+        notice('Для записи MP3 открой сайт по HTTPS или через localhost.');
+        return;
       }
-      const source=mixOutput(context);
-      source.connect(destination);
-      const take=active={recorder,destination,source,chunks:[]};
-      recorder.ondataavailable=event=>{if(event.data.size)take.chunks.push(event.data);};
-      recorder.onerror=()=>{
+      await context.resume();
+      take.controller.signal.throwIfAborted();
+      take.capture=await startMp3Capture(context,createEncoder,take.controller.signal,()=>{
+        if(active!==take||disposed)return;
         finish(take);
-        if(!disposed)notice('Ошибка записи сета.');
-      };
-      recorder.onstop=()=>{
-        if(active!==take)return;
-        finish(take);
-        if(disposed)return;
-        const mime=(recorder.mimeType||take.chunks[0]?.type||'audio/webm').split(';')[0];
-        const extension=extensions[mime]||'webm';
-        if(!take.chunks.length){notice('Запись пуста.');return;}
-        const stamp=new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
-        latest={id:crypto.randomUUID(),file:new File(take.chunks,'DJ set '+stamp+'.'+extension,{type:mime})};
-        review.hidden=false;
-        onRecording(latest.file,latest.id,false);
-      };
-      recorder.start(1000);
+        notice('Ошибка записи сета.');
+      });
+      if(active!==take||disposed)return;
       const started=performance.now();
       const showTime=()=>{
         const seconds=Math.floor((performance.now()-started)/1000);
@@ -107,18 +128,14 @@ export function installDjRecorder(mixer,onRecording,notice,onDrafts){
       label('Остановить запись');
       button.disabled=false;
     }catch{
-      if(active)finish(active);
-      button.disabled=false;
-      if(!disposed)notice('Не удалось начать запись сета.');
+      if(active!==take||disposed)return;
+      finish(take);
+      notice('Не удалось начать запись сета.');
     }
   };
   return ()=>{
     disposed=true;
-    if(active){
-      const {recorder}=active;
-      if(recorder.state!=='inactive')recorder.stop();
-      finish(active);
-    }
+    if(active)finish(active);
     latest=null;
   };
 }

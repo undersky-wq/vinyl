@@ -2,11 +2,19 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { Download } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { SquareCoverInput } from '../../components/square-cover-input';
 import { createManualRelease } from '../../lib/api';
 import type { SiteLang } from '../../lib/language';
 import { saveRecordingDraft, type RecordingDraft } from './recording-drafts';
+import { RecordingPreview } from './recording-preview';
+
+const messages = {
+  draftSaved: { ru: 'Черновик сохранён в этом браузере.', en: 'Draft saved in this browser.' },
+  draftFailed: { ru: 'Не удалось сохранить черновик. Скачайте запись, чтобы сохранить файл.', en: 'Could not save the draft. Download the recording to keep the file.' },
+  published: { ru: 'Микс опубликован. Локальная запись осталась в списке черновиков.', en: 'The mix was published. The local recording stayed in the draft list.' },
+  publishFailed: { ru: 'Не удалось опубликовать микс. Попробуйте ещё раз.', en: 'Could not publish the mix. Try again.' },
+};
 
 export function RecordingDialog({ file, id, lang, open, owner, canPublish, artistName, draft, onClose }: {
   file: File;
@@ -29,11 +37,11 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
   const [editingCover, setEditingCover] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'draftFailed' | 'publishFailed' | null>(null);
   const [releaseId, setReleaseId] = useState(draft?.releaseId ?? '');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(Boolean(draft));
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<'draftSaved' | 'published' | null>(null);
   const busy = saving || publishing;
 
   useEffect(() => {
@@ -62,14 +70,14 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
   async function saveDraft() {
     if (busy || editingCover) return;
     setSaving(true);
-    setError('');
-    setNotice('');
+    setError(null);
+    setNotice(null);
     try {
       await saveRecordingDraft(owner, currentDraft());
       setSaved(true);
-      setNotice(ru ? 'Черновик сохранён в этом браузере.' : 'Draft saved in this browser.');
+      setNotice('draftSaved');
     } catch {
-      setError(ru ? 'Не удалось сохранить черновик. Скачайте запись, чтобы сохранить файл.' : 'Could not save the draft. Download the recording to keep the file.');
+      setError('draftFailed');
     } finally { setSaving(false); }
   }
 
@@ -87,19 +95,19 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
     form.append('audio-0', file);
     if (cover) form.append('cover', cover);
     setPublishing(true);
-    setError('');
-    setNotice('');
+    setError(null);
+    setNotice(null);
     setProgress(0);
     try {
       const release = await createManualRelease(form, setProgress);
       setReleaseId(release.id);
       if (saved) {
         await saveRecordingDraft(owner, currentDraft(release.id)).catch(() => {
-          setNotice(ru ? 'Микс опубликован. Локальная запись осталась в списке черновиков.' : 'The mix was published. The local recording stayed in the draft list.');
+          setNotice('published');
         });
       }
     } catch {
-      setError(ru ? 'Не удалось опубликовать микс. Попробуйте ещё раз.' : 'Could not publish the mix. Try again.');
+      setError('publishFailed');
     } finally { setPublishing(false); }
   }
 
@@ -108,31 +116,38 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
     onCancel={event => { if (busy) event.preventDefault(); }}>
     <header>
       <h2 id="dj-recording-title">{ru ? 'Запись сета' : 'Recorded mix'}</h2>
-      <button type="button" aria-label={ru ? 'Закрыть запись' : 'Close recording'} onClick={onClose} disabled={busy}>×</button>
+      <button type="button" className="dj-recording-close" aria-label={ru ? 'Закрыть запись' : 'Close recording'} onClick={onClose} disabled={busy}>
+        <X size={20} aria-hidden="true" />
+      </button>
     </header>
-    {url && <><audio controls src={url} preload="metadata" />
-      <a className="dj-recording-download" href={url} download={file.name}><Download size={15} />{ru ? 'Скачать запись' : 'Download recording'}</a></>}
-    {!releaseId && <form onSubmit={publish} aria-busy={busy} onChange={() => setNotice('')}>
+    {url && <div className="dj-recording-media">
+      <RecordingPreview key={url} src={url} lang={lang} />
+      <a className="dj-recording-download" href={url} download={file.name}><Download size={17} aria-hidden="true" />{ru ? 'Скачать запись' : 'Download recording'}</a>
+    </div>}
+    {!releaseId && <form onSubmit={publish} aria-busy={busy} onChange={() => setNotice(null)}>
       <label>{ru ? 'Исполнитель' : 'Artist'}<input required maxLength={200} value={artist} disabled={busy} onChange={event => setArtist(event.target.value)} /></label>
       <label>{ru ? 'Название микса' : 'Mix title'}<input required maxLength={200} value={title} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
-      <label htmlFor="dj-recording-cover">{ru ? 'Обложка' : 'Cover'}</label>
-      {coverUrl && <img className="dj-recording-cover" src={coverUrl} width={96} height={96} alt={ru ? 'Обложка записи' : 'Recording cover'} />}
-      <SquareCoverInput id="dj-recording-cover" lang={lang} disabled={busy} showResultPreview={false}
-        onChange={next => { setCover(next); setNotice(''); }} onEditingChange={setEditingCover} />
+      <div className="dj-recording-cover-field">
+        <span>{ru ? 'Обложка' : 'Cover'}</span>
+        {coverUrl && <img className="dj-recording-cover" src={coverUrl} width={96} height={96} alt={ru ? 'Обложка записи' : 'Recording cover'} />}
+        <SquareCoverInput id="dj-recording-cover" lang={lang} disabled={busy} showResultPreview={false}
+          fileButtonLabel={cover ? (ru ? 'Заменить обложку' : 'Replace cover') : (ru ? 'Выбрать обложку' : 'Choose cover')}
+          onChange={next => { setCover(next); setNotice(null); }} onEditingChange={setEditingCover} />
+      </div>
       <div className="dj-recording-actions">
         <button type="button" onClick={() => void saveDraft()} disabled={busy || editingCover}>
           {ru ? 'Сохранить черновик' : 'Save draft'}
         </button>
-        {canPublish && <button type="submit" disabled={busy || editingCover || !artist.trim() || !title.trim()}>
+        {canPublish && <button className="dj-recording-publish" type="submit" disabled={busy || editingCover || !artist.trim() || !title.trim()}>
           {ru ? 'Опубликовать в «Миксах»' : 'Publish to Mixes'}
         </button>}
       </div>
       {publishing && <p role="status">{progress === 100
         ? (ru ? 'Сохраняем микс…' : 'Saving mix…')
         : (ru ? 'Загружаем запись…' : 'Uploading recording…') + (progress === null ? '' : ' ' + progress + '%')}</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{messages[error][lang]}</p>}
     </form>}
     {releaseId && <p role="status"><Link href={'/mixes?focusRelease=' + encodeURIComponent(releaseId)}>{ru ? 'Открыть опубликованный микс' : 'Open published mix'}</Link></p>}
-    {notice && <p role="status">{notice}</p>}
+    {notice && <p role="status">{messages[notice][lang]}</p>}
   </dialog>;
 }

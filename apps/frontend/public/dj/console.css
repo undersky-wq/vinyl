@@ -102,11 +102,6 @@ header .tagline,header .local,.session-info,.deck .panel-top [data-control=play-
 .mixer .meter-A{grid-column:1}
 .mixer .meter-B{grid-column:3}
 .mixer .level-meter .meter-rail{left:1px;right:auto}
-.snap-toggle{position:relative;cursor:pointer}
-.snap-toggle input{position:absolute;width:1px;height:1px;opacity:0}
-.snap-toggle span{display:block;padding:3px 5px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--muted)}
-.snap-toggle input:checked+span{border-color:var(--active);background:#3c342a;color:#ffce88}
-.snap-toggle input:focus-visible+span{outline:2px solid #5daaff;outline-offset:2px}
 .channel-knobs .eq-control:not(.gain-control) .eq-dial{width:28px;height:28px}
 .channel-knobs .eq-control:not(.gain-control) .eq-dial i::before{height:7px}
 .channel-knobs .eq-control:not(.gain-control) output{display:none}
@@ -130,7 +125,6 @@ header .tagline,header .local,.session-info,.deck .panel-top [data-control=play-
 .level-meter .meter-tick,.level-meter .peak-value{display:none}
 .grid-editor{display:flex;align-items:center;gap:8px;min-width:0;overflow-x:auto;white-space:nowrap}
 .grid-editor .grid-controls{flex:none;flex-wrap:nowrap;gap:4px}
-.grid-editor .grid-controls button,.grid-editor .grid-controls select{padding:3px 5px;font-size:10px}
 .grid-editor .grid-status{display:none}
 .level-meter{gap:3px}
 .meter-scale{flex:1;height:auto;min-height:0;margin:0}

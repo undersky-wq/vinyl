@@ -19,14 +19,6 @@ export function createPhaseStrip(deck){
   icon(deck.ui('nudge-up'),rightArrow);
   icon(deck.ui('zoom-in'),'M3 8h10 M8 3v10');
   icon(deck.ui('zoom-out'),'M3 8h10');
-  for(const [control,path] of [['grid-left',leftArrow],['grid-right',rightArrow]]){
-    const button=deck.ui(control);
-    const amount=document.createElement('span');
-    amount.textContent='10 мс';
-    icon(button,path);
-    if(control==='grid-left')button.append(amount);
-    else button.prepend(amount);
-  }
   deck.ui('seek').hidden=true;
   row.append(sync,strip,nudge);
   const heading=deck.root.querySelector('.wave-track-heading');
@@ -105,6 +97,7 @@ export function createPhaseStrip(deck){
   const transport=deck.ui('play').parentElement;
   for(const control of ['previous','stop','next'])deck.ui(control).hidden=true;
   const loop=deck.ui('loop-toggle').parentElement;
+  const grid=deck.ui('grid-here').closest('.grid-editor');
   const overview=deck.ui('overview');
   const overviewRow=document.createElement('div');
   overviewRow.className='wave-overview-row';
@@ -124,7 +117,7 @@ export function createPhaseStrip(deck){
   overviewRow.append(rewind,overview,keyField);
   const time=deck.ui('elapsed').parentElement;
   overviewRow.after(time,playbackRow);
-  playbackRow.append(transport,loop);
+  playbackRow.append(transport,loop,grid);
   const emptyMix=deck.root.querySelector('.mix-controls');
   if(!emptyMix.children.length)emptyMix.remove();
   return {deck,strip,bar};

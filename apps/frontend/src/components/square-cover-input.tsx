@@ -70,7 +70,8 @@ export function SquareCoverEditor({ file, lang, onApply, onCancel }: { file: Fil
   </section>;
 }
 
-export function SquareCoverInput({ id, lang, disabled, onChange, currentUrl, onEditingChange, showResultPreview = true }: { id?: string; lang: SiteLang; disabled?: boolean; onChange: (file: File) => void; currentUrl?: string; onEditingChange?: (editing: boolean) => void; showResultPreview?: boolean }) {
+export function SquareCoverInput({ id, lang, disabled, onChange, currentUrl, onEditingChange, showResultPreview = true, fileButtonLabel }: { id?: string; lang: SiteLang; disabled?: boolean; onChange: (file: File) => void; currentUrl?: string; onEditingChange?: (editing: boolean) => void; showResultPreview?: boolean; fileButtonLabel?: string }) {
+  const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
@@ -80,10 +81,11 @@ export function SquareCoverInput({ id, lang, disabled, onChange, currentUrl, onE
   const [error, setError] = useState('');
   useEffect(() => { onEditingChange?.(Boolean(file)); }, [file, onEditingChange]);
   return <div className="square-cover-control">
-    <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="file-input" disabled={disabled || loading} onChange={event => {
+    <input ref={fileInput} id={id} type="file" accept="image/jpeg,image/png,image/webp" className="file-input" hidden={Boolean(fileButtonLabel)} disabled={disabled || loading} onChange={event => {
       const selected = event.currentTarget.files?.[0]; event.currentTarget.value = '';
       if (selected) { setError(''); setFile(selected); }
     }} />
+    {fileButtonLabel && <button type="button" disabled={disabled || loading} onClick={() => fileInput.current?.click()}>{fileButtonLabel}</button>}
     {showResultPreview && name ? <span className="square-cover-control__name">{name}</span> : null}
     {showResultPreview && previewUrl ? <figure className="square-cover-control__result"><img src={previewUrl} width={320} height={320} alt={lang === 'ru' ? 'Итоговая обложка после обрезки' : 'Final cropped cover'} /><figcaption>{lang === 'ru' ? 'Эта обложка будет загружена' : 'This cover will be uploaded'}</figcaption></figure> : null}
     {currentUrl ? <button type="button" disabled={disabled || loading} onClick={async () => {
