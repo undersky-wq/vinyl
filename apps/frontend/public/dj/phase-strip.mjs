@@ -117,7 +117,7 @@ export function createPhaseStrip(deck){
   overviewRow.append(rewind,overview,keyField);
   const time=deck.ui('elapsed').parentElement;
   overviewRow.after(time,playbackRow);
-  playbackRow.append(transport,loop,grid);
+  playbackRow.append(transport,loop,grid,deck.ui('pitch'));
   const emptyMix=deck.root.querySelector('.mix-controls');
   if(!emptyMix.children.length)emptyMix.remove();
   return {deck,strip,bar};

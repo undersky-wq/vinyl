@@ -77,6 +77,7 @@ async function main() {
   const settings = new Map();
   const service = new AuthService({ appSetting: {
     findUnique: async ({ where }) => settings.has(where.key) ? { value: settings.get(where.key) } : null,
+    findMany: async () => [],
     upsert: async ({ where, create }) => { settings.set(where.key, create.value); },
   } }, config, storage);
   assert.equal((await service.getSiteSettings()).allowGuestMixPlayback, false);

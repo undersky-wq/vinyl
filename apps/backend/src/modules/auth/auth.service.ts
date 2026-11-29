@@ -12,6 +12,11 @@ const scrypt = promisify(scryptCallback);
 export const SESSION_COOKIE_NAME = 'vinyl_session';
 const REGISTRATION_INVITE_REQUIRED_SETTING = 'registrationInviteRequired';
 const SITE_DESIGN_SETTING = 'siteDesign';
+const DJ_SETTING_KEYS = ['djAutoKeyLock', 'djAutoGain', 'djAutoGainStrength'] as const;
+
+function isPercent(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
+}
 
 type CookieResponse = {
   cookie: (name: string, value: string, options: Record<string, unknown>) => void;
@@ -87,7 +92,7 @@ export class AuthService {
   }
 
   async getAuthSettings() {
-    const [registrationSetting, designSetting, playbackSetting, guestMixSetting,waveSetting,spinSetting,shuffleSetting,sensitivitySetting,adminTrackDownloadsEnabled] = await Promise.all([
+    const [registrationSetting, designSetting, playbackSetting, guestMixSetting,waveSetting,spinSetting,shuffleSetting,sensitivitySetting,adminTrackDownloadsEnabled,djRows] = await Promise.all([
       this.prisma.appSetting.findUnique({ where: { key: REGISTRATION_INVITE_REQUIRED_SETTING } }),
       this.prisma.appSetting.findUnique({ where: { key: SITE_DESIGN_SETTING } }),
       this.prisma.appSetting.findUnique({ where: { key: 'playbackRequiresRegistration' } }),
@@ -97,13 +102,19 @@ export class AuthService {
       this.prisma.appSetting.findUnique({ where: { key: 'shelfShuffleEnabled' } }),
       this.prisma.appSetting.findUnique({ where: { key: 'shelfShakeSensitivity' } }),
       this.areAdminTrackDownloadsEnabled(),
+      this.prisma.appSetting.findMany({ where: { key: { in: [...DJ_SETTING_KEYS] } } }),
     ]);
+    const dj = new Map(djRows.map(({ key, value }) => [key, value]));
+    const djGainStrength = dj.get('djAutoGainStrength');
 
     return {
       registrationInviteRequired: registrationSetting?.value === true,
       playbackRequiresRegistration: playbackSetting?.value !== false,
       allowGuestMixPlayback: guestMixSetting?.value === true,
       adminTrackDownloadsEnabled,
+      djAutoKeyLock: dj.get('djAutoKeyLock') === true,
+      djAutoGain: dj.get('djAutoGain') !== false,
+      djAutoGainStrength: isPercent(djGainStrength) ? djGainStrength : 100,
       shelfWaveEnabled:waveSetting?.value!==false,
       shelfSpinEnabled:spinSetting?.value!==false,
       shelfShuffleEnabled:shuffleSetting?.value!==false,
@@ -152,10 +163,14 @@ export class AuthService {
 
   async getSiteSettings() {
     const settings = await this.getAuthSettings();
-    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, adminTrackDownloadsEnabled: settings.adminTrackDownloadsEnabled, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity };
+    const { djAutoKeyLock, djAutoGain, djAutoGainStrength } = settings;
+    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, adminTrackDownloadsEnabled: settings.adminTrackDownloadsEnabled, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity,djAutoKeyLock,djAutoGain,djAutoGainStrength };
   }
 
   async updateAuthSettings(input: {
+    djAutoKeyLock?: boolean;
+    djAutoGain?: boolean;
+    djAutoGainStrength?: number;
     shelfWaveEnabled?:boolean;
     shelfSpinEnabled?:boolean;
     shelfShuffleEnabled?:boolean;
@@ -208,10 +223,17 @@ export class AuthService {
       if(typeof value==='boolean')await this.prisma.appSetting.upsert({where:{key},create:{key,value},update:{value}});
     }
     const sensitivity=input.shelfShakeSensitivity;
-    if(typeof sensitivity==='number'&&Number.isInteger(sensitivity)&&sensitivity>=0&&sensitivity<=100){
+    if(isPercent(sensitivity)){
       const key='shelfShakeSensitivity';
       await this.prisma.appSetting.upsert({where:{key},create:{key,value:sensitivity},update:{value:sensitivity}});
     }
+    const djUpdates = DJ_SETTING_KEYS.flatMap(key => {
+      const value = input[key];
+      if (key === 'djAutoGainStrength' ? !isPercent(value) : typeof value !== 'boolean') return [];
+      if (value === undefined) return [];
+      return [this.prisma.appSetting.upsert({ where: { key }, create: { key, value }, update: { value } })];
+    });
+    if (djUpdates.length) await this.prisma.$transaction(djUpdates);
     return this.getAuthSettings();
   }
 

@@ -241,7 +241,13 @@ export type ProfileStats = {
   playlistsCount: number;
 };
 
-export type AuthSettings = {
+export type DjLoadSettings = {
+  djAutoKeyLock: boolean;
+  djAutoGain: boolean;
+  djAutoGainStrength: number;
+};
+
+export type AuthSettings = Partial<DjLoadSettings> & {
   adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;
@@ -255,7 +261,7 @@ export type AuthSettings = {
 
 export type SiteDesign = 'classic' | 'shelf';
 
-export type SiteSettings = {
+export type SiteSettings = Partial<DjLoadSettings> & {
   adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;

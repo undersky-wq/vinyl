@@ -63,6 +63,9 @@ main button:enabled:hover,main select:enabled:hover {
 .wave-playback-row .transport { grid-column:1;grid-row:1;min-width:0; }
 .wave-playback-row .loop-controls { grid-column:2;grid-row:1; }
 .wave-playback-row .grid-editor { display:block;grid-column:1;grid-row:2; }
+.wave-playback-row .key-lock { grid-column:2;grid-row:2;justify-self:center;padding-inline:0; }
+main .wave-playback-row .key-lock[aria-pressed=true] { color:var(--dj-accent,#7431aa); }
+.wave-playback-row .key-lock:disabled { opacity:.4; }
 .wave-playback-row .transport,.wave-playback-row .grid-controls {
   display:grid;grid-template-columns:24px minmax(24px,1fr) 24px;gap:4px;
 }

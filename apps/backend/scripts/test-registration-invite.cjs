@@ -5,7 +5,7 @@ const {AuthService} = require('../src/modules/auth/auth.service.ts');
 (async()=>{
   const settings=new Map();const users=[];
   const service=new AuthService({
-    appSetting:{findUnique:async({where})=>settings.has(where.key)?{value:settings.get(where.key)}:null,upsert:async({where,create,update})=>settings.set(where.key,settings.has(where.key)?update.value:create.value)},
+    appSetting:{findUnique:async({where})=>settings.has(where.key)?{value:settings.get(where.key)}:null,findMany:async()=>[],upsert:async({where,create,update})=>settings.set(where.key,settings.has(where.key)?update.value:create.value)},
     user:{findUnique:async()=>null,create:async({data})=>{const user={...data,id:'test-'+users.length};users.push(user);return user;}},
   },{get:key=>({REGISTRATION_INVITE_CODE:'fixture-member-code',REGISTRATION_INVITE_CODE_ADMIN:'fixture-admin-code'})[key]},{});
   const input={email:'test@example.invalid',password:'test-only-password',displayName:'Test',privacyConsent:true};

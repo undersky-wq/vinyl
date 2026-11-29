@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter,useSearchParams } from 'next/navigation';
 import { Upload,UserRound,ShieldCheck,Palette,Wrench,LibraryBig,Users,RefreshCw,AudioLines,FileAudio } from 'lucide-react';
 import { ShelfDesignSettings } from './shelf-design-settings';
+import { DjAdminSettings } from './dj-admin-settings';
 import { ProfileToggle } from './profile-toggle';
 import './profile-admin-sections.css';
 import {
@@ -51,7 +52,7 @@ export function ProfileScreen({
 }) {
   const router = useRouter();
   const requestedSection=useSearchParams().get('section');
-  const adminSections=[{key:'profile',ru:'Профиль',en:'Profile',Icon:UserRound},{key:'security',ru:'Безопасность',en:'Security',Icon:ShieldCheck},{key:'design',ru:'Дизайн сайта',en:'Site design',Icon:Palette},{key:'maintenance',ru:'Обслуживание',en:'Maintenance',Icon:Wrench},{key:'content',ru:'Контент',en:'Content',Icon:LibraryBig},{key:'users',ru:'Пользователи',en:'Users',Icon:Users}] as const;
+  const adminSections=[{key:'profile',ru:'Профиль',en:'Profile',Icon:UserRound},{key:'security',ru:'Безопасность',en:'Security',Icon:ShieldCheck},{key:'design',ru:'Дизайн сайта',en:'Site design',Icon:Palette},{key:'dj',ru:'DJ',en:'DJ',Icon:AudioLines},{key:'maintenance',ru:'Обслуживание',en:'Maintenance',Icon:Wrench},{key:'content',ru:'Контент',en:'Content',Icon:LibraryBig},{key:'users',ru:'Пользователи',en:'Users',Icon:Users}] as const;
   type AdminSection=typeof adminSections[number]['key'];
   const [adminSection,setAdminSection]=useState<AdminSection>(adminSections.some(item=>item.key===requestedSection)?requestedSection as AdminSection:'profile');
 
@@ -461,7 +462,7 @@ export function ProfileScreen({
         {activeUser.role==='ADMIN'&&<>
           {profileHero}
           <nav className="profile-admin-nav" aria-label={lang==='ru'?'Разделы администрирования':'Administration sections'}>{adminSections.map(({key,ru,en,Icon})=><button key={key} type="button" aria-pressed={adminSection===key} onClick={()=>{setAdminSection(key);setStatus('');}}><Icon size={20}/><span>{lang==='ru'?ru:en}</span></button>)}</nav>
-          <header className="profile-admin-heading"><h1>{adminSections.find(item=>item.key===adminSection)?.[lang==='ru'?'ru':'en']}</h1><p>{lang==='ru'?({profile:'Имя, почта и пароль вашего аккаунта.',security:'Защита аккаунта, регистрация и правила доступа к музыке.',design:'Внешний вид и движения интерфейса.',maintenance:'Фоновые операции с аудио, обложками и данными Discogs.',content:'Загрузка музыки и способы редактирования коллекции.',users:'Зарегистрированные слушатели и управление доступом.'})[adminSection]:({profile:'Your account name, email and password.',security:'Account security, registration and music access.',design:'Appearance and motion of the website.',maintenance:'Background jobs for audio, artwork and Discogs data.',content:'Music uploads and collection editing.',users:'Registered listeners and access management.'})[adminSection]}</p></header>
+          <header className="profile-admin-heading"><h1>{adminSections.find(item=>item.key===adminSection)?.[lang==='ru'?'ru':'en']}</h1><p>{lang==='ru'?({profile:'Имя, почта и пароль вашего аккаунта.',security:'Защита аккаунта, регистрация и правила доступа к музыке.',design:'Внешний вид и движения интерфейса.',dj:'Настройки загрузки треков на DJ-деки для всех пользователей.',maintenance:'Фоновые операции с аудио, обложками и данными Discogs.',content:'Загрузка музыки и способы редактирования коллекции.',users:'Зарегистрированные слушатели и управление доступом.'})[adminSection]:({profile:'Your account name, email and password.',security:'Account security, registration and music access.',design:'Appearance and motion of the website.',dj:'DJ track loading defaults for all users.',maintenance:'Background jobs for audio, artwork and Discogs data.',content:'Music uploads and collection editing.',users:'Registered listeners and access management.'})[adminSection]}</p></header>
         </>}
         <div className="profile-admin-overview" hidden={activeUser.role==='ADMIN'&&adminSection!=='profile'}>
         {activeUser.role!=='ADMIN'&&profileHero}
@@ -481,6 +482,7 @@ export function ProfileScreen({
               <ProfileToggle checked={adminTrackDownloadsEnabled} label={trackDownloadsLabel} onChange={handleTrackDownloadsToggle} disabled={isSavingTrackDownloads}>{trackDownloadsLabel}</ProfileToggle>
             </section>
             <section hidden={adminSection!=='design'} aria-label={lang==='ru'?'Настройки дизайна сайта':'Site design settings'}><ShelfDesignSettings ru={lang==='ru'}/></section>
+            <section hidden={adminSection!=='dj'} aria-label={lang==='ru'?'Настройки DJ':'DJ settings'}><DjAdminSettings initial={authSettings} ru={lang==='ru'}/></section>
             <section hidden={adminSection!=='maintenance'} aria-label={lang==='ru'?'Обслуживание медиатеки':'Library maintenance'}>
               <button type="button" className={`profile-action-button${isSyncingDiscogs?' is-loading':''}`} onClick={handleDiscogsSync} disabled={isSyncingDiscogs} style={{['--profile-progress' as string]:`${discogsProgress}%`} as CSSProperties}><RefreshCw size={19}/><span>{isSyncingDiscogs?`${lang==='ru'?'Синхронизация':'Syncing'} ${discogsProgress}%`:lang==='ru'?'Синхронизировать Discogs':'Sync Discogs'}</span></button>
               <button type="button" className={`profile-action-button${isBackfillingWaveform?' is-loading':''}`} onClick={handleWaveformBackfill} disabled={isBackfillingWaveform} style={{['--profile-progress' as string]:`${waveformProgress}%`} as CSSProperties}><AudioLines size={19}/><span>{isBackfillingWaveform?`Waveform ${waveformProgress}%`:lang==='ru'?'Пересчитать waveform':'Recalculate waveform'}</span></button>

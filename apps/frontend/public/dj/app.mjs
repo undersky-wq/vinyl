@@ -1,9 +1,9 @@
 import {channelStrip} from './mixer.mjs?v=standard-eq';
-import {createDeck} from './deck.mjs?v=grid-buttons';
-import {PhaseSync} from './phase-sync.mjs';
-import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=align-grid-buttons';
+import {createDeck} from './deck.mjs?v=dj-load-settings';
+import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
+import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock';
 import {connectLibrary} from './library.mjs?v=standard-eq';
-import {installDjLanguage} from './language.mjs?v=grid-buttons';
+import {installDjLanguage} from './language.mjs?v=loop-key-lock';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
 export function mountDj(root, libraryRoot, metadata){
@@ -20,7 +20,7 @@ for(const [id,root]of [['A',first],['B',second]]){
   for(const el of root.querySelectorAll('[id]')){el.dataset.control=el.id;el.id=id+'-'+el.id;}
   for(const label of root.querySelectorAll('label[for]'))label.htmlFor=id+'-'+label.htmlFor;
   root.querySelector('.shortcut').textContent='Пробел — выбранная дека';
-  const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message));decks[id]=deck;
+  const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message),metadata.loadSettings);decks[id]=deck;
   root.addEventListener('pointerdown',()=>selectDeck(id));root.addEventListener('focusin',()=>selectDeck(id));
   root.addEventListener('dragover',event=>{
     if(!isFileDrag(event))return;

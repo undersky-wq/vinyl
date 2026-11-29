@@ -5,7 +5,7 @@ const {UpdateAuthSettingsDto}=require('../src/modules/auth/dto/auth.dto.ts');
 const {validate}=require('class-validator');
 async function main(){
  const values=new Map();
- const prisma={appSetting:{findUnique:async({where})=>values.has(where.key)?{value:values.get(where.key)}:null,upsert:async({where,update})=>values.set(where.key,update.value)}};
+ const prisma={appSetting:{findUnique:async({where})=>values.has(where.key)?{value:values.get(where.key)}:null,findMany:async({where})=>where.key.in.filter(key=>values.has(key)).map(key=>({key,value:values.get(key)})),upsert:async({where,update})=>values.set(where.key,update.value)},$transaction:operations=>Promise.all(operations)};
  const service=new AuthService(prisma,{}, {},{});
  let settings=await service.getSiteSettings();
  for(const key of ['shelfWaveEnabled','shelfSpinEnabled','shelfShuffleEnabled'])assert.equal(settings[key],true);
@@ -22,5 +22,18 @@ async function main(){
  const bad=Object.assign(new UpdateAuthSettingsDto(),{shelfSpinEnabled:'false'});assert.ok((await validate(bad)).length);
  const valid=Object.assign(new UpdateAuthSettingsDto(),{shelfSpinEnabled:false});assert.equal((await validate(valid)).length,0);
  console.log('PASS: persisted design toggles, public defaults, independent patches and boolean validation');
+ const djSettings=({djAutoKeyLock,djAutoGain,djAutoGainStrength})=>({djAutoKeyLock,djAutoGain,djAutoGainStrength});
+ assert.deepEqual(djSettings(await service.getSiteSettings()),{djAutoKeyLock:false,djAutoGain:true,djAutoGainStrength:100});
+ await service.updateAuthSettings({djAutoKeyLock:true,djAutoGain:false,djAutoGainStrength:50});
+ assert.deepEqual(djSettings(await service.getSiteSettings()),{djAutoKeyLock:true,djAutoGain:false,djAutoGainStrength:50});
+ await service.updateAuthSettings({djAutoGain:true});
+ assert.deepEqual(djSettings(await service.getAuthSettings()),{djAutoKeyLock:true,djAutoGain:true,djAutoGainStrength:50});
+ for(const candidate of [{djAutoGain:'false'},{djAutoKeyLock:1},{djAutoGainStrength:-1},{djAutoGainStrength:101},{djAutoGainStrength:2.5}]){
+   assert.ok((await validate(Object.assign(new UpdateAuthSettingsDto(),candidate))).length);
+ }
+ for(const djAutoGainStrength of [0,50,100]){
+   assert.equal((await validate(Object.assign(new UpdateAuthSettingsDto(),{djAutoGainStrength}))).length,0);
+ }
+ console.log('PASS: persisted DJ defaults and validation');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

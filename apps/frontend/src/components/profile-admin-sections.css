@@ -1,5 +1,5 @@
 html body .paper-profile-page .profile-panel--admin{display:block!important;max-width:1100px;margin:auto}
-.profile-admin-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-bottom:36px}
+.profile-admin-nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin-bottom:36px}
 .profile-admin-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:17px 8px;min-height:87px;border:1px solid var(--shelf-web-line,#ddd);border-radius:10px;background:transparent;color:var(--shelf-web-muted,#777);font:13px Arial;transition:color .28s,background-color .28s,border-color .28s,translate .28s}
 .profile-admin-nav button:hover{color:var(--shelf-web-ink,#111);translate:0 -2px}
 .profile-admin-nav button[aria-pressed=true]{color:var(--shelf-web-ink,#111);border-color:currentColor;background:var(--shelf-web-panel,#f4f4f2)}

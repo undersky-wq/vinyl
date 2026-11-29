@@ -92,6 +92,20 @@ export class TwoFactorVerifyDto {
 
 export class UpdateAuthSettingsDto {
   @IsOptional()
+  @IsBoolean()
+  djAutoKeyLock?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  djAutoGain?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  djAutoGainStrength?: number;
+
+  @IsOptional()
   @IsInt()
   @Min(0)
   @Max(100)

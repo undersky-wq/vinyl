@@ -11,6 +11,7 @@ import { CollectionNavigator } from '../../components/collection-navigator';
 import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
 import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
 import type { SiteLang } from '../../lib/language';
+import type { DjLoadSettings } from '../../types';
 import { usePlaylists } from '../../providers/playlists-provider';
 import { useAuth } from '../../providers/auth-provider';
 import { TrackPlaylistMenu } from '../../components/track-actions';
@@ -39,7 +40,7 @@ function readStyles() {
   return [...new Set((hash.get('styles') ?? '').split(',').filter(Boolean))].slice(0, MAX_SELECTED_STYLES);
 }
 
-type DjWorkspaceProps = { lang: SiteLang; styles: [string, number][]; releaseCount: number };
+type DjWorkspaceProps = { lang: SiteLang; styles: [string, number][]; releaseCount: number; loadSettings: DjLoadSettings };
 
 export function DjWorkspace(props: DjWorkspaceProps) {
   const playlist = useSearchParams().get('playlist') || undefined;
@@ -48,7 +49,7 @@ export function DjWorkspace(props: DjWorkspaceProps) {
   </PaperSectionShell>;
 }
 
-function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & { playlist?: string }) {
+function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWorkspaceProps & { playlist?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const libraryRegion = useRef<HTMLDivElement>(null);
   const libraryHost = useRef<HTMLDivElement>(null);
@@ -142,8 +143,8 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const version = '?v=align-grid-buttons';
-    const moduleUrl = '/dj/app.mjs?v=align-grid-buttons';
+    const version = '?v=dj-load-settings';
+    const moduleUrl = '/dj/app.mjs?v=dj-load-settings';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -166,6 +167,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       libraryElement.replaceChildren(library);
       controller.current = mountDj(root, region, {
         analysisOwner: user?.id,
+        loadSettings,
         createRecordingEncoder: () => new Worker(new URL('./recording-mp3.worker.ts', import.meta.url), { type: 'module' }),
         parseKey: parseHarmonicKey,
         filterByKeys: filterByHarmonicKeys,
@@ -221,7 +223,7 @@ function DjConsole({ lang, playlist, styles, releaseCount }: DjWorkspaceProps & 
       libraryElement.replaceChildren();
       analysisElement.replaceChildren();
     };
-  }, [user?.id]);
+  }, [user?.id, loadSettings]);
 
   const ru = uiLang === 'ru';
   const genreChoices = <>

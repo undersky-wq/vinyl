@@ -1,14 +1,14 @@
 import {waveformBands,paintSpectrum} from './spectrum.mjs';
-import {trackGain} from './mixer.mjs?v=standard-eq';
+import {trackGain} from './mixer.mjs?v=dj-auto-gain';
 
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {WaveHold,syncPosition} from './wave-interaction.mjs';
-import {LoopTransport} from './loop-transport.mjs?v=extend-live-loop';
+import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=key-lock-aligned';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 const loopLengths=[1,2,4,8,16,32];
-export function createDeck(root,id,notice){
+export function createDeck(root,id,notice,{djAutoKeyLock=false,djAutoGain=true,djAutoGainStrength=100}={}){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
 const $=name=>controls.get(name);
 const tapButton=$('bpm-tap');
@@ -107,7 +107,7 @@ function showTrackIdentity(file){
   if(cover)image.src=cover;
   else image.removeAttribute('src');
 }
-let pitchLock=$('pitch').checked;
+let pitchLock=djAutoKeyLock;
 
 const state={tracks:[],index:-1,objectURL:null,peaks:null,loadID:0,context:null,baseRate:1,bpm:null,bpmSource:'',trackKey:null,demoFile:null,nudge:0,gestureNudge:0,manualNudge:0,lastTick:0,pulseTimer:0,holding:false,resumeAfterHold:false,offset:0,gridManual:false,zoom:3,loop:null,loopBeats:4,lastDraw:0,view:{start:0,span:8}};
 function format(t){if(!Number.isFinite(t))return '00:00';return String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');}
@@ -245,7 +245,8 @@ async function prepareTrack(index,autoplay,signal){
       decoded=await state.context.decodeAudioData(bytes.slice(0));
     }catch{/* Unsupported decoders can still fall back to the media element. */}
   }
-  if(signal.aborted)return;
+  const pitchReady=decoded&&await prepareKeyLock(state.context);
+  if(signal.aborted||token!==state.loadID)return;
   const startPlaying=state.nextPlaying;
   state.pendingTrack=0;
   cancelHold();state.trackKey=metadata?.gridKey??null;state.loop=null;state.offset=0;state.gridManual=false;
@@ -255,8 +256,10 @@ async function prepareTrack(index,autoplay,signal){
   const isDemo=file===state.demoFile;
   setBpm(isDemo?120:null,isDemo?'known':'');
   state.objectURL=URL.createObjectURL(file);
-  root.dispatchEvent(new CustomEvent('trackgain',{detail:trackGain(decoded)}));
-  const transition=audio.replaceTrack(state.objectURL,decoded,state.context,pitchLock,startPlaying);
+  pitchLock=djAutoKeyLock;
+  const initialGain=djAutoGain?trackGain(decoded,djAutoGainStrength):0;
+  root.dispatchEvent(new CustomEvent('trackgain',{detail:initialGain}));
+  const transition=audio.replaceTrack(state.objectURL,decoded,state.context,pitchLock,startPlaying,pitchReady);
   Promise.resolve(transition).catch(()=>{if(token===state.loadID)notice('Для воспроизведения нажми «Играть».');});
   if(previousURL)URL.revokeObjectURL(previousURL);
   clearNudge();setRate(1);syncAudioUI();
@@ -319,7 +322,15 @@ function renderLoop(){
   $('loop-longer').disabled=beats===loopLengths.at(-1);
   syncAudioUI();
 }
-function syncAudioUI(){const native=!!audio.range||!!audio.syncLocked;$('pitch').disabled=native;$('pitch').checked=audio.preservesPitch;$('pitch').title=native?'Луп / точный SYNC: виниловая скорость, высота меняется вместе с темпом.':'';}
+function syncAudioUI(){
+  const unavailable=!audio.canPreservePitch;
+  const keyLock=$('pitch');
+  keyLock.disabled=unavailable;
+  keyLock.setAttribute('aria-pressed',String(pitchLock&&!unavailable));
+  keyLock.setAttribute('data-site-tooltip',unavailable
+    ?'Браузер не запустил коррекцию тональности'
+    :'Сохранять тональность при изменении темпа');
+}
 function prepareSync(){
   cancelHold();
 }
@@ -483,7 +494,12 @@ $('demo').onclick=()=>{let index=state.tracks.indexOf(state.demoFile);if(index<0
 $('play').onclick=toggle;$('stop').onclick=()=>{cancelHold();pause();audio.currentTime=0;};$('previous').onclick=()=>selectTrack(state.index-1,!audio.paused);$('next').onclick=()=>selectTrack(state.index+1,!audio.paused);
 $('beat-back').onclick=()=>jumpBeat(-1);
 $('beat-forward').onclick=()=>jumpBeat(1);
-$('rate').oninput=e=>setRate(1+Number(e.target.value)/100);$('volume').oninput=e=>setVolume(Number(e.target.value)/100);$('reset-rate').onclick=()=>setRate(1);$('pitch').onchange=e=>{pitchLock=e.target.checked;audio.preservesPitch=pitchLock;syncAudioUI();};
+$('rate').oninput=e=>setRate(1+Number(e.target.value)/100);$('volume').oninput=e=>setVolume(Number(e.target.value)/100);$('reset-rate').onclick=()=>setRate(1);
+$('pitch').onclick=()=>{
+  pitchLock=!pitchLock;
+  audio.preservesPitch=pitchLock;
+  syncAudioUI();
+};
 $('seek').oninput=e=>{if(Number.isFinite(audio.duration))jumpTo(Number(e.target.value)/100*audio.duration);};
 audio.addEventListener('loadedmetadata',()=>{$('duration').textContent=format(audio.duration);$('seek').disabled=!Number.isFinite(audio.duration);syncGrid();});
 audio.addEventListener('timeupdate',()=>{$('elapsed').textContent=format(audio.currentTime);$('seek').value=audio.duration?audio.currentTime/audio.duration*100:0;});

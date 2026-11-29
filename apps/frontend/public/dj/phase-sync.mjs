@@ -12,10 +12,6 @@ export class PhaseSync{
   async toggle(id,master){if(this.pair?.follower===id&&this.pair.master===master){await this.disable();return true;}return this.enable(id,master);}
   async disable(){
     ++this.version;this.pair=null;this.changed(null);
-    await Promise.all(Object.values(this.decks).map(async deck=>{
-      deck.audio.syncLocked=false;
-      try{await deck.audio.releaseBufferMode();}finally{deck.syncAudioUI();}
-    }));
   }
   async enable(id,master){
     const follower=this.decks[id],leader=this.decks[master],a=leader.getVisualState(),b=follower.getVisualState(),context=leader.audio.context;
@@ -30,7 +26,6 @@ export class PhaseSync{
       const target=nearestBeat(follow,reference);
       if(target===null||target<0||target>=follow.duration){this.notice('Недостаточно места до края трека для SYNC.');return false;}
       const rate=lead.bpm/follow.originalBpm;follower.clearNudge();follower.setRate(rate);
-      leader.audio.syncLocked=true;follower.audio.syncLocked=true;
       if(!leader.audio.usesBuffer)leader.audio.scheduleAt(reference.time,lead.rate,when,!lead.paused);
       follower.audio.scheduleAt(target,rate,when,!follow.paused);
       leader.syncAudioUI();follower.syncAudioUI();

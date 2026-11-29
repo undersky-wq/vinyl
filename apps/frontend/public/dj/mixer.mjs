@@ -4,8 +4,8 @@ export const EQ_KILL=-24;
 const EQ_CUT_TRAVEL=96;
 const PIXELS_PER_DB=3;
 export const eqLevel=db=>db<=EQ_KILL?0:10**(db/20);
-export function trackGain(buffer){
-  if(!buffer)return 0;
+export function trackGain(buffer,strength=100){
+  if(!buffer||strength<=0)return 0;
   let energy=0,peak=0,count=0;
   for(let channel=0;channel<buffer.numberOfChannels;channel++){
     const samples=buffer.getChannelData(channel);
@@ -18,7 +18,8 @@ export function trackGain(buffer){
   if(!peak||!energy)return 0;
   const target=-18-10*Math.log10(energy/count);
   const headroom=-1-20*Math.log10(peak);
-  return Math.max(-12,Math.min(12,Math.floor(2*Math.min(target,headroom))/2));
+  const gain=Math.max(-12,Math.min(12,Math.floor(2*Math.min(target,headroom))/2));
+  return gain*strength/100;
 }
 export function createChannel(context, output, settings, inputLevel = 1) {
   const input = context.createGain();
