@@ -30,14 +30,14 @@ export function makeLoopSource(context,buffer,rate,destination){
   source.connect(destination);return source;
 }
 export class LoopTransport extends EventTarget{
-  constructor(media){super();this.level=media.volume;this.inputLevel=1;this.eq={low:0,mid:0,high:0};Object.assign(this,{media,context:null,buffer:null,range:null,bufferMode:false,source:null,running:false,position:0,started:0,rate:1,generation:0,lastPulse:0});
+  constructor(media){super();this.level=media.volume;this.crossfade=1;this.inputLevel=1;this.eq={low:0,mid:0,high:0};Object.assign(this,{media,context:null,buffer:null,range:null,bufferMode:false,source:null,running:false,position:0,started:0,rate:1,generation:0,lastPulse:0});
     for(const type of ['loadedmetadata','timeupdate','play','pause','ended','error'])media.addEventListener(type,()=>{if(this.usesBuffer&&['play','pause','ended','timeupdate'].includes(type))return;this.dispatchEvent(new Event(type));});
   }
   get usesBuffer(){return this.bufferMode||!!this.range;}
   connectOutput(context){
     if(this.gain)return;
     this.context=context;
-    this.gain=context.createGain();this.gain.gain.value=this.level;
+    this.gain=context.createGain();this.gain.gain.value=this.level*this.crossfade;
     this.gain.connect(mixOutput(context));
     this.channel=createChannel(context,this.gain,this.eq,this.inputLevel);
     if(context.createMediaElementSource){
@@ -114,7 +114,14 @@ export class LoopTransport extends EventTarget{
     this.media.playbackRate=value;
     this.updatePitchRate();
   }
-  get volume(){return this.level;}set volume(value){this.level=value;if(!this.mediaSource)this.media.volume=value;if(this.gain)this.gain.gain.setTargetAtTime(value,this.context.currentTime,.005);}
+  get volume(){return this.level;}
+  set volume(value){this.level=value;this.updateVolume();}
+  setCrossfade(value){this.crossfade=value;this.updateVolume();}
+  updateVolume(){
+    const value=this.level*this.crossfade;
+    if(!this.mediaSource)this.media.volume=value;
+    if(this.gain)this.gain.gain.setTargetAtTime(value,this.context.currentTime,.005);
+  }
   get canPreservePitch(){return !this.usesBuffer||!!this.pitchNode;}
   get preservesPitch(){return this.canPreservePitch&&this.media.preservesPitch;}
   set preservesPitch(value){

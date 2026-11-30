@@ -1,9 +1,9 @@
 import {channelStrip} from './mixer.mjs?v=standard-eq';
-import {createDeck} from './deck.mjs?v=dj-load-settings';
+import {createDeck} from './deck.mjs?v=dj-crossfade';
 import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
-import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock';
+import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=dj-mobile-mix';
 import {connectLibrary} from './library.mjs?v=standard-eq';
-import {installDjLanguage} from './language.mjs?v=loop-key-lock';
+import {installDjLanguage} from './language.mjs?v=dj-crossfade';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
 export function mountDj(root, libraryRoot, metadata){
@@ -17,6 +17,7 @@ const first=root.querySelector('.deck'),second=first.cloneNode(true);first.after
 const decks={};
 for(const [id,root]of [['A',first],['B',second]]){
   root.id='deck-'+id;root.dataset.deck=id;root.setAttribute('aria-label','Дека '+id);
+  root.querySelector('.deck-track-identity').dataset.deckLabel=id;
   for(const el of root.querySelectorAll('[id]')){el.dataset.control=el.id;el.id=id+'-'+el.id;}
   for(const label of root.querySelectorAll('label[for]'))label.htmlFor=id+'-'+label.htmlFor;
   root.querySelector('.shortcut').textContent='Пробел — выбранная дека';
@@ -59,6 +60,23 @@ for(const deck of Object.values(decks)){
   meters.push(meter);
 }
 first.after(mixer);
+const mobileLayout=window.matchMedia('(max-width: 700px)');
+const crossfader=document.createElement('label');
+crossfader.className='mobile-crossfader';
+crossfader.innerHTML='<span aria-hidden="true">A</span><input type="range" min="0" max="100" value="50" aria-label="Переход между деками A и B" aria-orientation="vertical"><span aria-hidden="true">B</span>';
+const blendInput=crossfader.querySelector('input');
+function updateCrossfade(){
+  const position=Number(blendInput.value)/100;
+  const a=Math.min(1,2*(1-position)),b=Math.min(1,2*position);
+  decks.A.audio.setCrossfade(mobileLayout.matches?a:1);
+  decks.B.audio.setCrossfade(mobileLayout.matches?b:1);
+  blendInput.setAttribute('aria-valuetext','A '+Math.round(a*100)+'% / B '+Math.round(b*100)+'%');
+}
+blendInput.addEventListener('input',updateCrossfade);
+blendInput.ondblclick=()=>{blendInput.value='50';updateCrossfade();};
+mobileLayout.addEventListener('change',updateCrossfade,{signal:localDrop.signal});
+second.after(crossfader);
+updateCrossfade();
 const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts,metadata.createRecordingEncoder);
 const phaseStrips=Object.values(decks).map(createPhaseStrip);
 const disposePopups=installDjPopups(root);

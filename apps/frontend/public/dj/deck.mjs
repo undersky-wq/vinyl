@@ -4,7 +4,7 @@ import {trackGain} from './mixer.mjs?v=dj-auto-gain';
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {WaveHold,syncPosition} from './wave-interaction.mjs';
-import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=key-lock-aligned';
+import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=dj-crossfade';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 const loopLengths=[1,2,4,8,16,32];
@@ -161,9 +161,9 @@ function showMusicalKey(value){
   const label=$('musical-key');
   const key=value&&trackMetadata.get(currentFile())?.parseKey?.(value);
   label.textContent=key?.label??value??'—';
-  label.style.setProperty('--harmonic-key-light',key?.light??'');
-  label.style.setProperty('--harmonic-key-dark',key?.dark??'');
-  label.parentElement.hidden=!value;
+  const keyLock=$('pitch');
+  keyLock.style.setProperty('--harmonic-key-light',key?.light??'');
+  keyLock.style.setProperty('--harmonic-key-dark',key?.dark??'');
 }
 function applyAnalysis(value){
   if(value.keyAnalyzed)showMusicalKey(value.musicalKey);

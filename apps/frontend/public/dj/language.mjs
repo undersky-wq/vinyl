@@ -50,6 +50,7 @@ const labels=new Map(Object.entries({
   'В начало трека':'Back to track start',
   'ГРОМКОСТЬ':'VOLUME',
   'Микшер громкости':'Mixer',
+  'Переход между деками A и B':'Crossfade between decks A and B',
   'Начать запись сета':'Start recording mix',
   'Остановить запись':'Stop recording',
   'Подготавливаем запись…':'Preparing recording…',
