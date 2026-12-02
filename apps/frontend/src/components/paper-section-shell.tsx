@@ -15,8 +15,9 @@ import { CollectionSectionNavigation } from './collection-section-navigation';
 import { archiveDesktopContentTop, setLayoutProperties } from '../lib/layout-measurement';
 import { archiveCoverGrid } from '../lib/collection-navigator';
 
-const PaperSearchContext = createContext('');
-export const usePaperSearch = () => useContext(PaperSearchContext);
+const PaperSectionContext = createContext<{query: string; counts?: ReturnType<typeof useCollectionCounts>}>({query: ''});
+export const usePaperSearch = () => useContext(PaperSectionContext).query;
+export const usePaperSectionCounts = () => useContext(PaperSectionContext).counts;
 export function matchesPaperSearch(text: string, query: string) {
   const haystack = text.toLocaleLowerCase();
   return query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
@@ -69,7 +70,7 @@ export function PaperSectionShell({children, section, lang, djPlaylistId}: {chil
     return () => { observer.disconnect(); window.removeEventListener('resize', measure); };
   }, [section, djPlaylistId]);
   useEffect(() => setAvatarFailed(false),[user?.avatarStorageUrl]);
-  return <PaperSearchContext.Provider value={query}><main ref={page} className={`paper-section-page paper-section-page--${section}`}>
+  return <PaperSectionContext.Provider value={{query, counts}}><main ref={page} className={`paper-section-page paper-section-page--${section}`}>
     {section==='dj' ? <ArchivePageHeader lang={uiLang} search={search} onSearchChange={setSearch} activeLayout={null} djActive djPlaylistId={djPlaylistId}
       onHome={() => router.push('/', { scroll: false })}
       onLayoutChange={layout => {
@@ -99,5 +100,5 @@ export function PaperSectionShell({children, section, lang, djPlaylistId}: {chil
       <Link href="/favorites" aria-current={(pendingSection ? pendingSection==='favorites' : section==='favorites')?'page':undefined} onClick={()=>setPendingSection('favorites')}><Heart size={16}/><span>{ru ? 'Избранное' : 'Favorites'} <sup>{counts.favorites}</sup></span></Link>
     </nav>}
     <div className="paper-page-content" aria-busy={query!==search}>{children}</div>
-  </main></PaperSearchContext.Provider>;
+  </main></PaperSectionContext.Provider>;
 }

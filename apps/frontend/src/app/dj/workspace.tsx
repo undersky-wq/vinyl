@@ -1,10 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { ChevronDown, ListFilter, ListMusic } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { PaperSectionShell, usePaperSearch } from '../../components/paper-section-shell';
+import { PaperSectionShell, usePaperSearch, usePaperSectionCounts } from '../../components/paper-section-shell';
+import { collectionSections } from '../../components/collection-section-navigation';
+import { MobileCollectionPicker } from '../../components/mobile-collection-picker';
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
 import { PlaylistRailItems } from '../../components/playlist-rail-items';
 import { CollectionNavigator } from '../../components/collection-navigator';
@@ -56,6 +59,9 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
   const analysisHost = useRef<HTMLDivElement>(null);
   const controller = useRef<DjController | null>(null);
   const search = usePaperSearch();
+  const counts = usePaperSectionCounts();
+  const router = useRouter();
+  const [mobilePicker, setMobilePicker] = useState<'sections' | 'genres' | 'playlists' | null>(null);
   const playlists = usePlaylists();
   const { user } = useAuth();
   const [recording, setRecording] = useState<{ file: File; id: string; draft?: RecordingDraft } | null>(null);
@@ -123,6 +129,10 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     if (style && !selectedStyles.includes(style) && selectedStyles.length >= MAX_SELECTED_STYLES) return;
     const next = style === null ? [] : selectedStyles.includes(style)
       ? selectedStyles.filter(value => value !== style) : [...selectedStyles, style];
+    applyStyles(next);
+  }
+
+  function applyStyles(next: string[]) {
     const url = new URL(window.location.href);
     const hash = new URLSearchParams(url.hash.slice(1));
     if (next.length) hash.set('styles', next.join(','));
@@ -239,6 +249,23 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     })}</div>
   </>;
   const playlistLabel = ru ? 'Плейлисты' : 'Playlists';
+  const allGenresLabel = ru ? 'Все жанры' : 'All genres';
+  const contextPicker = playlist ? 'playlists' : 'genres';
+  const activeSection = playlist ? collectionSections[1] : collectionSections[0];
+  const SectionIcon = activeSection.icon;
+  const sectionCounts = {
+    collection: counts?.releases ?? releaseCount,
+    playlists: counts?.playlists ?? playlists.playlists.length,
+    mixes: counts?.mixes ?? '—',
+    originals: counts?.originals ?? '—',
+    favorites: counts?.favorites ?? '—',
+  };
+  const activePlaylist = playlists.playlists.find(item => item.id === playlist);
+  const contextLabel = playlist ? activePlaylist?.name || playlistLabel : selectedStyles.length ? selectedStyles.join(', ') : allGenresLabel;
+
+  function choosePlaylist(id: string) {
+    if (id !== playlist) window.history.pushState(null, '', '/dj?playlist=' + encodeURIComponent(id));
+  }
   const playlistChoices = <>
     {playlists.isLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
     {playlists.playlists.map(item => {
@@ -246,7 +273,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
       return <Link key={item.id} href={href} prefetch={false} scroll={false} aria-current={item.id === playlist ? 'page' : undefined}
         onNavigate={event => {
           event.preventDefault();
-          if (item.id !== playlist) window.history.pushState(null, '', href);
+          choosePlaylist(item.id);
         }}>
         {item.name} <sup>{item.items.length}</sup>
       </Link>;
@@ -263,22 +290,44 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
         setRecording({ file: draft.file, id: draft.id, draft });
         setRecordingOpen(true);
       }} />}
-    {!playlist && styles.length > 0 && <>
+    <div className="vinyl-dj-mobile-pickers" data-section={activeSection.id}>
+      <button type="button" aria-haspopup="dialog" aria-expanded={mobilePicker === 'sections'}
+        aria-label={ru ? 'Выбрать раздел' : 'Choose section'} onClick={() => setMobilePicker('sections')}>
+        <SectionIcon size={14} aria-hidden="true" />
+        <span className="vinyl-dj-picker-label">{ru ? activeSection.ru : activeSection.en}</span><sup>{sectionCounts[activeSection.id]}</sup>
+        <ChevronDown className="vinyl-dj-picker-chevron" aria-hidden="true" />
+      </button>
+      <button type="button" aria-haspopup="dialog" aria-expanded={mobilePicker === contextPicker}
+        aria-label={playlist ? (ru ? 'Выбрать плейлист' : 'Choose playlist') : (ru ? 'Выбрать жанры' : 'Choose genres')}
+        onClick={() => setMobilePicker(contextPicker)}>
+        {playlist
+          ? <ListMusic className="vinyl-dj-picker-context-icon" size={18} aria-hidden="true" />
+          : <ListFilter className="vinyl-dj-picker-context-icon" size={18} aria-hidden="true" />}
+        <span className="vinyl-dj-picker-label">{contextLabel}</span>
+        {activePlaylist && <sup>{activePlaylist.items.length}</sup>}
+        {!playlist && selectedStyles.length > 0 && <sup>{selectedStyles.length}</sup>}
+        <ChevronDown className="vinyl-dj-picker-chevron" aria-hidden="true" />
+      </button>
+    </div>
+    <MobileCollectionPicker layout="dj" kind={mobilePicker} ru={ru} section={activeSection.id}
+      music={[]} onMusic={() => {}}
+      sections={collectionSections.map(item => ({key: item.id, label: ru ? item.ru : item.en, count: sectionCounts[item.id]}))}
+      genres={styles} selectedGenres={selectedStyles} maxGenres={MAX_SELECTED_STYLES}
+      playlists={playlists.playlists.map(item => ({id: item.id, name: item.name, count: item.items.length}))}
+      selectedPlaylist={playlist ?? null} onClose={() => setMobilePicker(null)}
+      onSection={section => {
+        const href = collectionSections.find(item => item.id === section)?.href;
+        if (href && section !== activeSection.id) router.push(href, {scroll: false});
+      }}
+      onGenres={applyStyles} onPlaylist={choosePlaylist} />
+    {!playlist && styles.length > 0 &&
       <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
-      <details className="vinyl-dj-mobile-genres">
-        <summary>{ru ? 'Жанры' : 'Genres'}{selectedStyles.length > 0 && ` · ${selectedStyles.length}`}</summary>
-        <div className="paper-styles">{genreChoices}</div>
-      </details>
-    </>}
-    {playlist && <>
+    }
+    {playlist &&
       <nav className="vinyl-dj-playlists vinyl-dj-playlist-links" aria-label={playlistLabel}>
         <PlaylistRailItems continuePlaylist={playlist}>{playlistChoices}</PlaylistRailItems>
       </nav>
-      <details className="vinyl-dj-mobile-genres">
-        <summary>{playlistLabel}</summary>
-        <nav className="vinyl-dj-playlist-links" aria-label={playlistLabel}>{playlistChoices}</nav>
-      </details>
-    </>}
+    }
     <div className="vinyl-dj-decks" ref={host} />
     <div className="vinyl-dj-library-region" ref={libraryRegion}>
       <div className="vinyl-dj-library-filters">
