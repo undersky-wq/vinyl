@@ -222,7 +222,6 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
     --dj-playlists-column:21px;
     --dj-actions-column:53px;
   }
-  .paper-section-page--dj .vinyl-dj-navigation { flex-direction:row;flex-wrap:wrap;gap:4px 12px;margin:0 3vw 16px; }
   .vinyl-dj-genres { display:none; }
   .vinyl-dj-mobile-genres { display:block;align-self:flex-end;margin-bottom:6px;color:var(--shelf-web-muted);font:var(--shelf-genre-font); }
   .vinyl-dj-mobile-genres summary { cursor:pointer;text-align:right; }
@@ -237,4 +236,78 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
 }
 @media(min-width:701px) and (max-height:850px) {
   .vinyl-dj-library-filters .harmonic-filter-panel { top:auto;bottom:calc(100% + 8px); }
+}
+@media(max-width:700px), (orientation:landscape) and (max-height:550px) and (pointer:coarse) {
+  html body .paper-section-page--dj {
+    --dj-nav-height:44px;
+    padding-bottom:calc(var(--dj-nav-height) + env(safe-area-inset-bottom) + 8px);
+  }
+  .paper-section-page--dj .vinyl-dj-navigation {
+    position:fixed;inset:auto 0 0;z-index:100006;
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;align-items:center;
+    margin:0;padding:0 max(3vw,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(3vw,env(safe-area-inset-left));
+    background:var(--shelf-web-bg,#fff);border-top:1px solid var(--shelf-web-line);
+    color:var(--shelf-web-ink);
+  }
+  .paper-section-page--dj .vinyl-dj-navigation a {
+    position:relative;display:grid;place-items:center;min-width:0;height:var(--dj-nav-height);
+    padding:0;color:var(--shelf-web-muted);line-height:1;
+  }
+  .paper-section-page--dj .vinyl-dj-navigation a svg { width:20px;height:20px;transform:none; }
+  .vinyl-dj-navigation a>span { display:contents; }
+  .vinyl-dj-navigation .collection-section-name {
+    position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+  }
+  .vinyl-dj-navigation sup {
+    position:absolute;inset-inline-start:calc(50% + 10px);inset-block-start:5px;
+    margin:0;font:600 10px/1 var(--shelf-font-family,Arial,sans-serif);
+    font-variant-numeric:tabular-nums;
+  }
+}
+@media(orientation:landscape) and (max-height:550px) and (pointer:coarse) {
+  html body:has(.paper-section-page--dj) {
+    --dj-landscape-top:max(4px,env(safe-area-inset-top));
+    --dj-landscape-bottom:max(6px,env(safe-area-inset-bottom));
+    --dj-landscape-left:max(4px,env(safe-area-inset-left));
+    --dj-landscape-right:max(4px,env(safe-area-inset-right));
+    --dj-controls-rail:34px;
+    --dj-sections-rail:54px;
+  }
+  html body .paper-section-page--dj {
+    --dj-nav-height:32px;
+    height:auto;min-height:100dvh;overflow:visible;
+    padding-block:var(--dj-landscape-top) var(--dj-landscape-bottom);
+  }
+  html body .archive-chrome[data-dj] .archive-page-header {
+    inset:var(--dj-landscape-top) auto auto var(--dj-landscape-left);
+    width:var(--dj-controls-rail);flex-direction:column;align-items:center;gap:4px;
+  }
+  html body .archive-chrome[data-dj] .paper-avatar {
+    --dj-avatar-size:calc((var(--type) * 2.6 + 10px) / 2);
+    width:var(--dj-avatar-size);height:var(--dj-avatar-size);flex-basis:var(--dj-avatar-size);
+  }
+  .archive-chrome[data-dj] :is(.paper-brand-row,.paper-search,.paper-search-status,.archive-dj-link) { display:none; }
+  .archive-chrome[data-dj] .paper-identity__content { flex:none;width:100%; }
+  .archive-chrome[data-dj] .paper-search-row { margin:0;justify-content:center;align-items:center; }
+  .archive-chrome[data-dj] .paper-layout-controls { display:flex;flex-direction:column;align-items:center;gap:4px; }
+  html body .archive-chrome[data-dj] .paper-layout-controls>button { width:28px;min-height:30px; }
+  .archive-chrome[data-dj] .archive-layout-icon { width:22px;height:22px; }
+  .archive-chrome[data-dj]::before { content:none; }
+  .paper-section-page--dj .paper-page-content {
+    width:auto;
+    margin-inline:calc(var(--dj-landscape-left) + var(--dj-controls-rail) + 4px)
+      calc(var(--dj-landscape-right) + var(--dj-sections-rail) + 4px);
+    animation:none;
+  }
+  .paper-section-page--dj .vinyl-dj-decks { padding-inline-start:0; }
+  .paper-section-page--dj .vinyl-dj-navigation {
+    inset:var(--dj-landscape-top) var(--dj-landscape-right) var(--dj-landscape-bottom) auto;
+    width:var(--dj-sections-rail);grid-template-columns:minmax(0,1fr);
+    grid-template-rows:repeat(5,minmax(0,1fr));align-items:stretch;
+    padding:0;border-top:0;
+  }
+  .paper-section-page--dj .vinyl-dj-navigation a { height:100%;justify-items:start;padding-inline-start:8px; }
+  .vinyl-dj-navigation sup { inset-inline-start:30px;inset-block-start:calc(50% - 13px); }
+  .paper-section-page--dj :is(.vinyl-dj-genres,.vinyl-dj-playlists) { display:none; }
+  .paper-section-page--dj .vinyl-dj-mobile-genres { display:block;order:1; }
 }

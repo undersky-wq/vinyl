@@ -1,4 +1,4 @@
-export function createPhaseStrip(deck){
+export function createPhaseStrip(deck,mobileLayout,gainControl){
   const strip=document.createElement('div');
   strip.className='phase-strip';
   const bar=document.createElement('span');
@@ -29,6 +29,11 @@ export function createPhaseStrip(deck){
   const edit=document.createElement('summary');
   edit.title='Настройки BPM';
   edit.append(bpm);
+  edit.onclick=event=>{
+    if(!mobileLayout.matches)return;
+    event.preventDefault();
+    tempo.open=!tempo.open;
+  };
   const settings=document.createElement('div');
   settings.className='tempo-settings';
   const currentLabel=document.createElement('label');
@@ -43,7 +48,7 @@ export function createPhaseStrip(deck){
     if(event.key==='Enter'&&event.target===bpmInput){
       const target=Number(bpmInput.value.trim().replace(',','.'));
       const original=deck.getVisualState().originalBpm;
-      if(original>0&&Number.isFinite(target)&&target>0)deck.setRate(target/original);
+      if(original>0&&Number.isFinite(target)&&target>0)deck.setManualRate(target/original);
     }else if(event.key!=='Escape'){
       return;
     }
@@ -75,16 +80,33 @@ export function createPhaseStrip(deck){
   deck.ui('rate').setAttribute('aria-orientation','vertical');
   wave.before(row,waveformRow);
   const slider=deck.ui('rate');
+  const mobilePitch=document.createElement('label');
+  mobilePitch.className='mobile-pitch';
+  mobilePitch.innerHTML='<span>Pitch</span><output>0%</output><input type="range" min="-8" max="8" step=".05" aria-label="Изменение темпа">';
+  const pitchInput=mobilePitch.querySelector('input'),pitchValue=mobilePitch.querySelector('output');
+  function syncPitch(){
+    const value=Number(((deck.getValues().rate-1)*100).toFixed(2));
+    if(Number(pitchInput.value)!==value)pitchInput.value=String(value);
+    const label=(value>0?'+':'')+value+'%';
+    if(pitchValue.textContent!==label)pitchValue.textContent=label;
+  }
+  pitchInput.oninput=()=>{deck.setManualRate(1+Number(pitchInput.value)/100);syncPitch();};
+  tempo.addEventListener('toggle',syncPitch);
+  settings.prepend(mobilePitch);
   const sliderTrack=document.createElement('div');
   sliderTrack.className='tempo-slider-track';
   slider.before(sliderTrack);sliderTrack.append(slider);
-  slider.ondblclick=()=>deck.setRate(1);
+  slider.ondblclick=()=>deck.setManualRate(1);
   slider.onkeydown=event=>{
     const steps={ArrowUp:-5,ArrowDown:5,ArrowLeft:-5,ArrowRight:5};
     const step=steps[event.key];
     if(step===undefined)return;
     event.preventDefault();
-    deck.setRate(1+(Math.round(Number(slider.value)*100)+step)/10000);
+    deck.setManualRate(1+(Math.round(Number(slider.value)*100)+step)/10000);
+  };
+  const pitchControls=[slider,pitchInput,bpmInput,...fader.querySelectorAll('button')];
+  const setPitchLocked=locked=>{
+    for(const control of pitchControls)control.disabled=locked;
   };
   waveformRow.append(wave,fader);
   const zoomButtons=document.createElement('div');
@@ -112,29 +134,74 @@ export function createPhaseStrip(deck){
   rewind.setAttribute('aria-label','В начало трека, дека '+deck.id);
   rewind.title='В начало трека';
   rewind.onclick=()=>deck.seekTo(0);
-  overviewRow.append(rewind,overview,keyLock);
+  const gain=document.createElement('div');
+  gain.className='mobile-deck-gain';
+  const gainHome=gainControl.parentElement;
+  const placeGain=()=>(mobileLayout.matches?gain:gainHome).prepend(gainControl);
+  placeGain();
+  mobileLayout.addEventListener('change',placeGain);
+  overviewRow.append(rewind,gain,overview,keyLock);
+  const landscape=window.matchMedia('(orientation: landscape) and (max-height: 550px) and (pointer: coarse)');
+  const placeNudge=()=>{
+    if(landscape.matches)keyLock.before(nudge);
+    else row.append(nudge);
+  };
+  placeNudge();
+  landscape.addEventListener('change',placeNudge);
   const time=deck.ui('elapsed').parentElement;
   const body=document.createElement('div');
   body.className='wave-deck-layout';
-  const gridToggle=document.createElement('button');
-  gridToggle.type='button';
-  gridToggle.className='mobile-grid-toggle';
-  gridToggle.setAttribute('aria-expanded','false');
-  gridToggle.setAttribute('aria-label','Сетка ритма');
-  gridToggle.setAttribute('data-site-tooltip','Сетка ритма');
-  grid.id=deck.id+'-beatgrid';
-  gridToggle.setAttribute('aria-controls',grid.id);
-  icon(gridToggle,'M2 4v8 M6 6v4 M10 4v8 M14 6v4');
-  gridToggle.onclick=()=>gridToggle.setAttribute('aria-expanded',String(gridToggle.getAttribute('aria-expanded')!=='true'));
+  function allowDoubleTap(button,action,expand){
+    let pending=null;
+    button.onclick=event=>{
+      if(event.altKey){expand();return;}
+      if(!mobileLayout.matches||event.detail===0){action(event);return;}
+      if(pending!==null){clearTimeout(pending);pending=null;expand();return;}
+      pending=setTimeout(()=>{pending=null;action(event);},260);
+    };
+    return ()=>clearTimeout(pending);
+  }
+  const loopButton=deck.ui('loop-toggle');
+  const loopPicker=document.createElement('div');
+  loopPicker.className='mobile-loop-picker';
+  loopPicker.id=deck.id+'-loop-lengths';
+  loopPicker.setAttribute('role','group');
+  loopPicker.setAttribute('aria-label','Длина лупа');
+  loopPicker.hidden=true;
+  loopButton.setAttribute('aria-controls',loopPicker.id);
+  loopButton.setAttribute('aria-expanded','false');
+  function showLoopPicker(open){
+    loopPicker.hidden=!open;
+    loopButton.setAttribute('aria-expanded',String(open));
+    if(open)for(const option of loopPicker.children){
+      option.setAttribute('aria-pressed',String(option.textContent===deck.ui('loop-length').textContent));
+    }
+  }
+  for(const beats of deck.loopLengths){
+    const option=document.createElement('button');
+    option.type='button';
+    option.textContent=String(beats);
+    option.onclick=()=>{if(deck.setLoopBeats(beats)){showLoopPicker(false);loopButton.focus();}};
+    loopPicker.append(option);
+  }
+  loop.addEventListener('keydown',event=>{
+    if(event.key==='Escape'&&!loopPicker.hidden){event.stopPropagation();showLoopPicker(false);loopButton.focus();}
+  });
+  loop.append(loopPicker);
+  const cancelLoop=allowDoubleTap(loopButton,loopButton.onclick,()=>showLoopPicker(loopPicker.hidden));
   waveformRow.before(body);
-  body.append(waveformRow,overviewRow,time,playbackRow,gridToggle);
+  body.append(waveformRow,overviewRow,time,playbackRow);
   playbackRow.append(transport,grid,loop);
   const emptyMix=deck.root.querySelector('.mix-controls');
   if(!emptyMix.children.length)emptyMix.remove();
-  return {deck,strip,bar};
+  return {deck,strip,bar,syncPitch,setPitchLocked,dispose(){
+    cancelLoop();
+    mobileLayout.removeEventListener('change',placeGain);
+    landscape.removeEventListener('change',placeNudge);
+  }};
 }
 
-export function updatePhaseStrips(strips){
+export function updatePhaseStrips(strips,mobilePhase){
   const clock=strips[0].deck.audio.context?.currentTime;
   const [a,b]=strips.map(({deck})=>deck.getVisualState(clock));
   const ready=a.originalBpm>0&&b.originalBpm>0&&!a.loading&&!b.loading&&Number.isFinite(a.time)&&Number.isFinite(b.time);
@@ -145,14 +212,19 @@ export function updatePhaseStrips(strips){
     const difference=aBeat-bBeat;
     delta=difference-Math.round(difference);
   }
-  strips.forEach(({strip,bar,deck},index)=>{
-    const phase=index===0?delta:-delta;
+  const render=({strip,bar},phase)=>{
     strip.classList.toggle('ready',ready);
     strip.classList.toggle('aligned',ready&&Math.abs(phase)<.015);
     bar.style.left=ready?(50+Math.min(0,phase)*100)+'%':'50%';
     bar.style.width=ready?Math.abs(phase)*100+'%':'0';
     bar.style.transform=ready&&Math.abs(phase)<.015?'translateX(-50%)':'';
+  };
+  strips.forEach((entry,index)=>{
+    render(entry,index===0?delta:-delta);
+    entry.syncPitch();
+    const {strip,deck}=entry;
     const tip=ready?'Фаза деки '+deck.id+' относительно другой деки. Слева — отстаёт, справа — опережает.':'Для сравнения фаз загрузи треки на обе деки';
     if(strip.dataset.djTip!==tip){strip.dataset.djTip=tip;strip.title=tip;}
   });
+  if(mobilePhase)render(mobilePhase,mobilePhase.master==='A'?-delta:delta);
 }

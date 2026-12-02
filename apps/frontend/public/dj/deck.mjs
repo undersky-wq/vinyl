@@ -3,12 +3,20 @@ import {trackGain} from './mixer.mjs?v=dj-auto-gain';
 
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
-import {WaveHold,syncPosition} from './wave-interaction.mjs';
-import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=dj-crossfade';
+import {limitScrubRate,WaveHold,syncPosition,waveThrowAt} from './wave-interaction.mjs?v=vinyl-throw';
+import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=continuous-scrub';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 const loopLengths=[1,2,4,8,16,32];
-export function createDeck(root,id,notice,{djAutoKeyLock=false,djAutoGain=true,djAutoGainStrength=100}={}){
+const previewTrackIds=new WeakMap();
+function previewTrackId(file){
+  if(!previewTrackIds.has(file)){
+    const bytes=crypto.getRandomValues(new Uint32Array(2));
+    previewTrackIds.set(file,'preview:'+bytes.join('-'));
+  }
+  return previewTrackIds.get(file);
+}
+export function createDeck(root,id,notice,{djAutoKeyLock=false,djAutoGain=true,djAutoGainStrength=100}={},parseMusicalKey,localPreview=false){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
 const $=name=>controls.get(name);
 const tapButton=$('bpm-tap');
@@ -100,6 +108,7 @@ function showTrackIdentity(file){
   const image=$('track-art');
   $('track-title').dataset.loaded='';
   $('track-title').textContent=name;
+  $('mobile-track-title').textContent=name.replace(/\s*\(\d{2,3}(?:[.,]\d+)?\s*BPM\)\s*$/i,'');
   $('track-title').parentElement.title=artist?artist+' — '+name:name;
   artistLabel.textContent=artist||'';
   artistLabel.hidden=!artist;
@@ -146,6 +155,9 @@ function refreshSpeed(){
   $('nudge-state').textContent=Math.abs(bend)>.05?'Подкрутка '+(bend>0?'+':'')+bend.toFixed(1)+'%':'Подкрутка: отпусти для возврата';
 }
 function setRate(value){state.baseRate=clampRate(value);refreshSpeed();}
+function setManualRate(value){
+  if(syncEngine?.pair?.follower!==id)setRate(value);
+}
 function showOriginalBpm(){
   $('bpm-original').value=state.bpm>0?formatBpm(state.bpm).replace(',','.'):'';
 }
@@ -159,7 +171,7 @@ function setBpm(value,source){
 function showMusicalKey(value){
   state.musicalKey=value??null;
   const label=$('musical-key');
-  const key=value&&trackMetadata.get(currentFile())?.parseKey?.(value);
+  const key=value&&(trackMetadata.get(currentFile())?.parseKey??parseMusicalKey)?.(value);
   label.textContent=key?.label??value??'—';
   const keyLock=$('pitch');
   keyLock.style.setProperty('--harmonic-key-light',key?.light??'');
@@ -180,7 +192,8 @@ function publishCorrection(){
 }
 async function analyzeBpm(decoded,token,bytes,metadata){
   try{
-    const fingerprint=await trackFingerprint(bytes);if(token!==state.loadID)return;
+    const fingerprint=crypto.subtle?await trackFingerprint(bytes):previewTrackId(currentFile());
+    if(token!==state.loadID)return;
     const key=state.trackKey=metadata?.gridKey??fingerprint;
     if(state.bpmSource==='manual'||state.gridManual)publishCorrection();
     const hint=state.bpmSource==='known'?state.bpm:null;
@@ -245,7 +258,7 @@ async function prepareTrack(index,autoplay,signal){
       decoded=await state.context.decodeAudioData(bytes.slice(0));
     }catch{/* Unsupported decoders can still fall back to the media element. */}
   }
-  const pitchReady=decoded&&await prepareKeyLock(state.context);
+  const pitchReady=decoded&&await prepareKeyLock(state.context,localPreview);
   if(signal.aborted||token!==state.loadID)return;
   const startPlaying=state.nextPlaying;
   state.pendingTrack=0;
@@ -402,14 +415,22 @@ function changeZoom(value){state.zoom=Math.max(1,Math.min(6,value));$('zoom').va
 $('zoom').oninput=e=>changeZoom(Number(e.target.value));$('zoom-in').onclick=()=>changeZoom(state.zoom+1);$('zoom-out').onclick=()=>changeZoom(state.zoom-1);
 $('wave').addEventListener('wheel',e=>{e.preventDefault();changeZoom(state.zoom+(e.deltaY<0?1:-1));},{passive:false});
 const hold=new WaveHold();
-function jumpTo(position,playing=!audio.paused){
-  if(position===null)return;
-  seekPlayback(Math.max(0,Math.min(audio.duration||0,position)),playing);
+let throwFrame=0;
+function alignSeek(target,start=0,end=audio.duration,phaseTime=audio.currentTime){
+  return syncPosition(target,state.bpm,state.offset,{
+    time:phaseTime,originalBpm:state.bpm,offset:state.offset,
+  },1,end,start)??target;
 }
-function seekPlayback(target,playing){
+function jumpTo(position,playing=!audio.paused,phaseTime){
+  if(position===null)return;
+  if(throwFrame){playing=state.resumeAfterHold;endHold(false);}
+  const target=Math.max(0,Math.min(audio.duration||0,position));
+  seekPlayback(playing?alignSeek(target,0,audio.duration,phaseTime):target,playing,target);
+}
+function seekPlayback(target,playing,syncTarget=target){
   if(target===null)return;
   if(state.loop){state.loop=null;syncLoop();}
-  if(!syncEngine?.jump(id,target,playing)){
+  if(!syncEngine?.jump(id,syncTarget,playing)){
     seekTo(target);if(playing&&audio.paused)play();
   }
   drawWave();
@@ -427,36 +448,94 @@ function jumpBeat(direction){
 function heldPosition(value){
   const loop=audio.range??state.loop;
   if(!loop)return Math.max(0,Math.min(audio.duration||0,value));
-  const lastSample=loop.end-1/audio.buffer.sampleRate;
+  const lastSample=loop.end-1/(audio.buffer?.sampleRate??44100);
   return Math.max(loop.start,Math.min(lastSample,value));
 }
-function finishHold(event,cancelled=false){
-  const active=hold.active;if(!active||event.pointerId!==active.pointerId)return;
-  if(active.moved)hold.move(event.pointerId,event.clientX);
-  const ended=hold.finish(event.pointerId,event.clientX,performance.now(),cancelled),resume=state.resumeAfterHold&&!cancelled;
+function endHold(resume){
+  cancelAnimationFrame(throwFrame);throwFrame=0;
+  audio.endScrub();
   state.holding=false;state.resumeAfterHold=false;root.classList.remove('wave-held');
-  const wave=$('wave');if(wave.hasPointerCapture(event.pointerId))wave.releasePointerCapture(event.pointerId);
-  cancelAnimationFrame(state.scrubFrame);state.scrubFrame=0;audio.endScrub();
-  if(!cancelled&&ended.click&&!state.loop){
-    jumpTo(ended.target,resume);
-  }else if(!cancelled){
-    if(ended.moved||ended.click)audio.currentTime=heldPosition(ended.target);
-    if(resume&&!syncEngine?.resumeHeldDeck(id,audio.currentTime)){
-      audio.play().catch(()=>notice('Не удалось продолжить воспроизведение.'));
-    }
+  if(resume&&!syncEngine?.resumeHeldDeck(id,audio.currentTime)){
+    audio.play().catch(()=>notice('Не удалось продолжить воспроизведение.'));
   }
   syncTransport();
 }
-function cancelHold(){if(hold.active)finishHold({pointerId:hold.active.pointerId,clientX:hold.active.x},true);}
+function throwWave(position,velocity){
+  const started=performance.now(),endRate=state.resumeAfterHold?audio.playbackRate:0;
+  const tick=now=>{
+    const {distance,velocity:speed,done}=waveThrowAt(now-started,velocity,endRate);
+    const desired=position+distance,target=heldPosition(desired);
+    audio.scrubTo(target,desired===target?speed:0);
+    drawWave();
+    if(done||desired!==target)endHold(state.resumeAfterHold&&(!!audio.range||target<audio.duration));
+    else throwFrame=requestAnimationFrame(tick);
+  };
+  throwFrame=requestAnimationFrame(tick);
+}
+function finishHold(event,cancelled=false){
+  const active=hold.active;if(!active||event.pointerId!==active.pointerId)return;
+  const now=performance.now();
+  if(!cancelled)hold.move(event.pointerId,event.clientX,now);
+  const ended=hold.finish(event.pointerId,event.clientX,now,cancelled);
+  const resume=state.resumeAfterHold&&!cancelled;
+  const wave=$('wave');if(wave.hasPointerCapture(event.pointerId))wave.releasePointerCapture(event.pointerId);
+  cancelAnimationFrame(state.scrubFrame);state.scrubFrame=0;
+  if(ended.click&&!active.regrab){
+    // Keep beat phase as if the brief tap had not stopped the platter.
+    const phaseTime=active.time+(now-active.now)/1000*audio.playbackRate;
+    if(!state.loop){
+      endHold(false);
+      jumpTo(ended.target,resume,phaseTime);
+    }
+    else {
+      const target=heldPosition(ended.target);
+      audio.currentTime=resume?alignSeek(target,state.loop.start,state.loop.end,phaseTime):target;
+      endHold(resume);
+      drawWave();
+    }
+  }else{
+    if(ended.moved)audio.currentTime=heldPosition(ended.target);
+    if(!cancelled&&ended.moved&&Math.abs(ended.velocity)>=1.6&&audio.buffer){
+      throwWave(audio.currentTime,ended.velocity);
+      return;
+    }
+    endHold(resume);
+  }
+  syncTransport();
+}
+function startHold(){
+  if(state.holding)return;
+  state.resumeAfterHold=!audio.paused;state.holding=true;audio.pause();
+  state.lastScrub=performance.now();
+  if(state.context?.state==='suspended')state.context.resume().catch(()=>{});
+  root.classList.add('wave-held');syncTransport();
+}
+function cancelHold(){
+  if(hold.active)finishHold({pointerId:hold.active.pointerId,clientX:hold.active.x},true);
+  else if(throwFrame)endHold(false);
+}
 $('wave').onpointerdown=e=>{
   if(e.button!==0||!state.peaks||hold.active)return;
   e.preventDefault();const rect=$('wave').getBoundingClientRect();
+  const regrab=!!throwFrame;
+  if(regrab){cancelAnimationFrame(throwFrame);throwFrame=0;audio.endScrub();state.lastScrub=performance.now();}
   const wasPlaying=!audio.paused,time=audio.currentTime;
-  hold.begin({pointerId:e.pointerId,x:e.clientX,time,view:state.view,width:rect.width,left:rect.left,playing:wasPlaying,now:performance.now()});
-  state.holding=true;state.resumeAfterHold=wasPlaying;audio.pause();state.lastScrub=performance.now();if(state.context?.state==='suspended')state.context.resume().catch(()=>{});root.classList.add('wave-held');syncTransport();
+  hold.begin({pointerId:e.pointerId,x:e.clientX,time,view:state.view,width:rect.width,left:rect.left,playing:wasPlaying,now:performance.now()}).regrab=regrab;
+  startHold();
   try{$('wave').setPointerCapture(e.pointerId);}catch{}
 };
-$('wave').onpointermove=e=>{if(!hold.active)return;e.preventDefault();const target=hold.move(e.pointerId,e.clientX);if(target!==null&&hold.active.moved){state.pendingScrub=target;if(!state.scrubFrame)state.scrubFrame=requestAnimationFrame(()=>{state.scrubFrame=0;if(state.holding){const now=performance.now();audio.scrubTo(heldPosition(state.pendingScrub),audio.currentTime,(now-state.lastScrub)/1000);state.lastScrub=now;drawWave();}});}};
+$('wave').onpointermove=e=>{
+  if(!hold.active)return;
+  e.preventDefault();const target=hold.move(e.pointerId,e.clientX,performance.now());
+  if(target===null||!hold.active.moved)return;
+  state.pendingScrub=target;
+  if(!state.scrubFrame)state.scrubFrame=requestAnimationFrame(()=>{
+    state.scrubFrame=0;if(!state.holding)return;
+    const now=performance.now(),position=heldPosition(state.pendingScrub);
+    const speed=limitScrubRate((position-audio.currentTime)/Math.max(.008,(now-state.lastScrub)/1000));
+    audio.scrubTo(position,speed);state.lastScrub=now;drawWave();
+  });
+};
 $('wave').onpointerup=e=>finishHold(e);
 $('wave').onpointercancel=e=>finishHold(e,true);
 $('wave').onlostpointercapture=e=>{if(hold.active)finishHold(e,true);};
@@ -465,22 +544,24 @@ window.addEventListener('blur',cancelHold);
 const hidden=()=>{if(document.hidden)cancelHold();};document.addEventListener('visibilitychange',hidden);
 $('overview').onclick=e=>{const rect=$('overview').getBoundingClientRect();jumpTo((e.clientX-rect.left)/rect.width*(audio.duration||0));};
 $('loop-toggle').onclick=()=>{if(state.loop){state.loop=null;syncLoop();drawWave();}else activateLoop();};
-function stepLoop(direction){
-  const beats=loopLengths[loopLengths.indexOf(state.loopBeats)+direction];
-  if(beats===undefined)return;
+function setLoopBeats(beats){
+  if(!loopLengths.includes(beats))return false;
+  if(beats===state.loopBeats)return true;
   if(state.loop){
     const active=audio.pendingLoop?audio.range:state.loop;
     const resized=resizeLoop(active,state.bpm,beats,audio.duration,audio.currentTime);
     if(!resized){
       notice('До конца трека недостаточно долей для такого лупа.');
-      return;
+      return false;
     }
     state.loop=resized;
   }
   state.loopBeats=beats;
   if(state.loop){syncLoop();drawWave();}
   else renderLoop();
+  return true;
 }
+function stepLoop(direction){setLoopBeats(loopLengths[loopLengths.indexOf(state.loopBeats)+direction]);}
 $('loop-shorter').onclick=()=>stepLoop(-1);
 $('loop-longer').onclick=()=>stepLoop(1);
 function moveGrid(offset){state.offset=offset;state.gridManual=true;state.loop=null;syncLoop();syncGrid();publishCorrection();drawWave();}
@@ -494,7 +575,7 @@ $('demo').onclick=()=>{let index=state.tracks.indexOf(state.demoFile);if(index<0
 $('play').onclick=toggle;$('stop').onclick=()=>{cancelHold();pause();audio.currentTime=0;};$('previous').onclick=()=>selectTrack(state.index-1,!audio.paused);$('next').onclick=()=>selectTrack(state.index+1,!audio.paused);
 $('beat-back').onclick=()=>jumpBeat(-1);
 $('beat-forward').onclick=()=>jumpBeat(1);
-$('rate').oninput=e=>setRate(1+Number(e.target.value)/100);$('volume').oninput=e=>setVolume(Number(e.target.value)/100);$('reset-rate').onclick=()=>setRate(1);
+$('rate').oninput=e=>setManualRate(1+Number(e.target.value)/100);$('volume').oninput=e=>setVolume(Number(e.target.value)/100);$('reset-rate').onclick=()=>setManualRate(1);
 $('pitch').onclick=()=>{
   pitchLock=!pitchLock;
   audio.preservesPitch=pitchLock;
@@ -513,7 +594,7 @@ for(const [label,step] of [['−',-.25],['+',.25]]){
   button.textContent=label;
   button.setAttribute('aria-label',(step<0?'Уменьшить':'Увеличить')+' темп на 0,25 процентного пункта, дека '+id);
   button.onclick=()=>{
-    setRate(1+Math.round((state.baseRate-1)*10000+step*100)/10000);
+    setManualRate(1+Math.round((state.baseRate-1)*10000+step*100)/10000);
   };
   if(step<0)$('reset-rate').before(button);else $('reset-rate').after(button);
 }
@@ -562,7 +643,7 @@ tapButton.onclick=event=>{
 };
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
 setVolume(.7);setRate(1);setBpm(null,'');renderLoop();drawWave();
-return {id,root,audio,loadFile,loadLocalFiles,currentFile,seekTo,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
+return {id,root,audio,loadFile,loadLocalFiles,currentFile,seekTo,loopLengths,setLoopBeats,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setManualRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
 getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
 dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;resetTapTempo();cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
 }

@@ -1,12 +1,17 @@
 import {createChannel,eqLevel} from './mixer.mjs?v=standard-eq';
 import {mixOutput} from './audio-context.mjs?v=standard-eq';
-import {scrubGrain} from './scrub.mjs';
+import {createScrubVoice} from './scrub.mjs?v=continuous-reader';
 import {wrapLoop} from './beatgrid.mjs';
 const pitchModules=new WeakMap();
-export function prepareKeyLock(context){
-  if(!context.audioWorklet)return Promise.resolve();
+export function prepareKeyLock(context,localPreview){
+  if(!context.audioWorklet){
+    if(localPreview&&!globalThis.isSecureContext&&typeof context.createScriptProcessor==='function'){
+      return import('./key-lock-dsp.mjs?v=short-onset-protection').then(module=>module.KeyLockDsp,()=>false);
+    }
+    return Promise.resolve(false);
+  }
   if(!pitchModules.has(context))pitchModules.set(context,context.audioWorklet.addModule(
-    new URL('./key-lock-processor.mjs?v=key-lock-aligned',import.meta.url),
+    new URL('./key-lock-processor.mjs?v=short-onset-protection',import.meta.url),
   ).then(()=>true,()=>false));
   return pitchModules.get(context);
 }
@@ -61,9 +66,11 @@ export class LoopTransport extends EventTarget{
     this.media.pause();this.media.src=url;this.media.load();
     if(decoded&&pitchReady&&!this.pitchNode){
       try{
-        const node=new AudioWorkletNode(context,'vinyl-key-lock',{
-          outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',
-        });
+        const node=typeof pitchReady==='function'
+          ?this.createPreviewPitch(context,pitchReady)
+          :new AudioWorkletNode(context,'vinyl-key-lock',{
+            outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',
+          });
         node.connect(this.channel.input);
         this.pitchNode=node;
       }catch{/* Keep ordinary playback if the browser cannot create the worklet. */}
@@ -75,6 +82,21 @@ export class LoopTransport extends EventTarget{
       this.dispatchEvent(new Event(playing?'play':'pause'));this.dispatchEvent(new Event('loadedmetadata'));
     }else if(playing)return this.play();
   }
+  createPreviewPitch(context,Dsp){
+    const node=context.createScriptProcessor(1024,2,2);
+    const dsp=new Dsp(context.sampleRate);
+    const params=this.previewPitchParams={rate:[1],enabled:[0]};
+    const input=[null,null],output=[null,null];
+    const inputs=[input],outputs=[output];
+    node.onaudioprocess=({inputBuffer,outputBuffer})=>{
+      for(let channel=0;channel<2;channel++){
+        input[channel]=inputBuffer.getChannelData(channel);
+        output[channel]=outputBuffer.getChannelData(channel);
+      }
+      dsp.process(inputs,outputs,params);
+    };
+    return node;
+  }
   setGain(db){
     this.inputLevel=10**(db/20);
     if(this.channel)this.channel.input.gain.setTargetAtTime(this.inputLevel,this.context.currentTime,.015);
@@ -83,18 +105,23 @@ export class LoopTransport extends EventTarget{
     this.eq[band]=value;
     this.channel?.filters[band].gain.setTargetAtTime(eqLevel(value),this.context.currentTime,.015);
   }
-  scrubTo(position,previous,elapsed){
+  scrubTo(position,speed){
+    const previous=this.currentTime;
     this.currentTime=position;
-    const delta=position-previous;
-    if(!this.buffer||Math.abs(delta)<.0001)return;
-    if(!this.scrubGain){this.scrubGain=this.context.createGain();this.scrubGain.connect(this.channel.input);}
-    const speed=Math.sign(delta)*Math.max(.12,Math.min(4,Math.abs(delta)/Math.max(.008,elapsed)));
-    scrubGrain(this.context,this.buffer,position,speed,this.scrubGain);
+    if(!this.buffer)return;
+    if(!this.scrubVoice&&Math.abs(speed)>=.035){
+      const gain=this.context.createGain();
+      const voice=createScrubVoice(this.context,this.buffer,previous,gain);
+      if(!voice)return;
+      gain.connect(this.channel.input);
+      this.scrubGain=gain;this.scrubVoice=voice;
+    }
+    this.scrubVoice?.move(position,speed);
   }
   endScrub(){
-    const gain=this.scrubGain;if(!gain)return;
-    this.scrubGain=null;gain.gain.setTargetAtTime(0,this.context.currentTime,.002);
-    setTimeout(()=>gain.disconnect(),80);
+    const gain=this.scrubGain,voice=this.scrubVoice;if(!gain)return;
+    this.scrubGain=null;this.scrubVoice=null;gain.gain.setTargetAtTime(0,this.context.currentTime,.002);
+    setTimeout(()=>{voice.disconnect();gain.disconnect();},24);
   }
   get src(){return this.media.src;}set src(value){this.pause();this.range=null;this.bufferMode=false;this.buffer=null;this.media.src=value;}
   load(){this.media.load();}get duration(){return this.buffer?.duration??this.media.duration;}
@@ -126,10 +153,12 @@ export class LoopTransport extends EventTarget{
   get preservesPitch(){return this.canPreservePitch&&this.media.preservesPitch;}
   set preservesPitch(value){
     this.media.preservesPitch=value;
-    this.pitchNode?.parameters.get('enabled').setValueAtTime(Number(value),this.context.currentTime);
+    if(this.previewPitchParams)this.previewPitchParams.enabled[0]=Number(value);
+    else this.pitchNode?.parameters.get('enabled').setValueAtTime(Number(value),this.context.currentTime);
   }
   updatePitchRate(){
-    this.pitchNode?.parameters.get('rate').setValueAtTime(this.playbackRate,this.context.currentTime);
+    if(this.previewPitchParams)this.previewPitchParams.rate[0]=this.playbackRate;
+    else this.pitchNode?.parameters.get('rate').setValueAtTime(this.playbackRate,this.context.currentTime);
   }
   stopSource(when=this.context?.currentTime??0){
     const source=this.source, fade=this.voiceGain;
@@ -216,5 +245,5 @@ export class LoopTransport extends EventTarget{
     this.dispatchEvent(new Event('timeupdate'));
   }
   pulse(now){this.applyPendingLoop(.024);if(this.usesBuffer&&now-this.lastPulse>80){this.lastPulse=now;this.dispatchEvent(new Event('timeupdate'));}}
-  dispose(){this.endScrub();this.pause();this.stopSource();this.media.removeAttribute('src');this.media.load();this.mediaSource?.disconnect();this.mediaGain?.disconnect();this.pitchNode?.disconnect();this.pitchNode?.port.close();this.channel?.dispose();this.gain?.disconnect();}
+  dispose(){this.endScrub();this.pause();this.stopSource();this.media.removeAttribute('src');this.media.load();this.mediaSource?.disconnect();this.mediaGain?.disconnect();if(this.previewPitchParams&&this.pitchNode)this.pitchNode.onaudioprocess=null;this.pitchNode?.disconnect();this.pitchNode?.port?.close();this.channel?.dispose();this.gain?.disconnect();}
 }
