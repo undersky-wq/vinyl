@@ -28,7 +28,7 @@ import { COLLECTION_LAYOUT_DURATION, collectionLayoutProgress, mergeVisibleRelea
 import { CollectionPosition } from './collection-position';
 import { CollectionNavigator } from './collection-navigator';
 import { archiveCoverGrid, desktopShelfCoverSize, gridNavigatorPositions, stackNavigatorState, stackNavigatorTravel } from '../lib/collection-navigator';
-import { countCollectionStyles, MAX_SELECTED_STYLES } from '../lib/collection-genres';
+import { allGenresLabel, countCollectionStyles, MAX_SELECTED_STYLES } from '../lib/collection-genres';
 import { getBackCoverUrl, getSecondFrontCoverUrl, isBackSidePosition, vinylDisc } from '../lib/release-images';
 import { collapseReleaseCoverSide, releaseCoverSide, toggleReleaseCoverSide, trackRowCoverSide, type CoverSideOverrides } from '../lib/release-cover-side';
 import { retryCoverImage } from '../lib/retry-cover-image';
@@ -972,7 +972,7 @@ export function RecordShelfStage({ releases: allReleases, lang, favoritesMode = 
   useEffect(() => { if (!mobileContextHeading) setMobilePicker(null); }, [mobileContextHeading]);
   const mobileSectionKey = favoritesMode ? 'favorites' : originalsMode ? 'originals' : mixesMode ? 'mixes' : activePlaylist || showPlaylists ? 'playlists' : 'collection';
   const mobileSectionName = favoritesMode ? (ru?'Избранное':'Favorites') : originalsMode ? (ru?'Треки':'Tracks') : mixesMode ? (ru?'Миксы':'Mixes') : activePlaylist || showPlaylists ? (ru?'Плейлисты':'Playlists') : (ru?'Коллекция':'Collection');
-  const mobileContextName = activePlaylistName || activeStyles.join(' + ') || (originalsMode ? (ru?'Все треки':'All tracks') : mixesMode ? (ru?'Все миксы':'All mixes') : favoritesMode ? '' : (ru?'Вся коллекция':'All collection'));
+  const mobileContextName = activePlaylistName || activeStyles.join(' + ') || (originalsMode ? (ru?'Все треки':'All tracks') : mixesMode ? (ru?'Все миксы':'All mixes') : favoritesMode ? '' : allGenresLabel(ru));
   const mobileSectionCount = mobileSectionKey === 'favorites' ? counts.favorites : mobileSectionKey === 'originals' ? (originalCount ?? counts.originals) : mobileSectionKey === 'mixes' ? (mixCount ?? counts.mixes) : mobileSectionKey === 'playlists' ? counts.playlists : (collectionCount ?? counts.releases);
   const mobileContextCount = activeStyles.length ? releases.length : activePlaylist ? (playlists.find(playlist=>playlist.id===activePlaylist)?.items.length ?? 0) : originalsMode ? (originalCount ?? counts.originals) : mixesMode ? (mixCount ?? counts.mixes) : null;
   function chooseMobileSection(section: MobileCollectionSection) {
@@ -1937,7 +1937,7 @@ style={{ '--position': p, '--stack-hover-offset': `calc(var(--stack-size) * ${st
     </nav> : null}
     {activePlaylist && orderStatus && <p className="paper-order-status" role="status">{orderStatus}</p>}
     <nav className="paper-styles" aria-label="Release styles" inert={showPlaylists || expanded || isTrackCollection || playlistTransition || mixesMode} aria-hidden={showPlaylists || expanded || isTrackCollection || playlistTransition || mixesMode}>
-      <button aria-pressed={activeStyles.length === 0} onClick={() => filterByStyle(null)}>{ru ? 'Все' : 'All'} <sup>{activeStyles.length === 0 ? <CollectionPosition count={releases.length} read={readCollectionPosition} /> : allReleases.length}</sup></button>
+      <button aria-pressed={activeStyles.length === 0} onClick={() => filterByStyle(null)}>{allGenresLabel(ru)} <sup>{activeStyles.length === 0 ? <CollectionPosition count={releases.length} read={readCollectionPosition} /> : allReleases.length}</sup></button>
       <section className="paper-styles-pinned" aria-label={ru ? 'Выбранные жанры' : 'Selected genres'}>
         {pinnedStyles.filter(style => activeStyles.includes(style)).map(style => <button key={style} aria-pressed="true" onClick={() => filterByStyle(style)}>{style} <sup><CollectionPosition count={releases.filter(release => release.styles.includes(style)).length} read={() => {
           const position = readCollectionPosition();

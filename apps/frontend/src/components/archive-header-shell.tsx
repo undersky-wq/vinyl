@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { usePathname, useRouter } from 'next/navigation';
 import type { SiteLang } from '../lib/language';
 import { archiveDesktopContentTop, setLayoutProperties } from '../lib/layout-measurement';
-import { shelfMobileNavigationTop } from '../lib/shelf-mobile-layout';
+import { shelfMobileContextTop, shelfMobileNavigationTop } from '../lib/shelf-mobile-layout';
 import { ArchiveHeaderContext, cancelArchiveNavigation, type ArchiveHeaderRegistration } from './archive-header-context';
 import { ArchivePageHeaderView } from './archive-page-header';
 
@@ -31,7 +31,10 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
       const top = matchMedia('(max-width:700px)').matches
         ? shelfMobileNavigationTop(window.innerWidth, searchBottom)
         : archiveDesktopContentTop(searchBottom, 0) + 18;
-      setLayoutProperties(root, { '--archive-sections-top': `${top}px` });
+      setLayoutProperties(root, {
+        '--archive-sections-top': `${top}px`,
+        '--archive-mobile-context-top': `${shelfMobileContextTop(searchBottom)}px`,
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -42,6 +45,7 @@ export function ArchiveHeaderShell({ children, lang }: { children: ReactNode; la
       observer.disconnect();
       window.removeEventListener('resize', measure);
       root.style.removeProperty('--archive-sections-top');
+      root.style.removeProperty('--archive-mobile-context-top');
     };
   }, [supported]);
   useLayoutEffect(() => {

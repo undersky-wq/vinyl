@@ -11,7 +11,7 @@ import { MobileCollectionPicker } from '../../components/mobile-collection-picke
 import { PlaylistTrackSort } from '../../components/playlist-track-sort';
 import { PlaylistRailItems } from '../../components/playlist-rail-items';
 import { CollectionNavigator } from '../../components/collection-navigator';
-import { MAX_SELECTED_STYLES } from '../../lib/collection-genres';
+import { allGenresLabel, MAX_SELECTED_STYLES } from '../../lib/collection-genres';
 import { filterByHarmonicKeys, parseHarmonicKey, sortByTrackMetadata, type TrackSort } from '../../lib/harmonic-key';
 import type { SiteLang } from '../../lib/language';
 import type { DjLoadSettings } from '../../types';
@@ -238,7 +238,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
   const ru = uiLang === 'ru';
   const genreChoices = <>
     <button type="button" aria-pressed={!selectedStyles.length} onClick={() => toggleStyle(null)}>
-      {ru ? 'Все' : 'All'} <sup>{releaseCount}</sup>
+      {allGenresLabel(ru)} <sup>{releaseCount}</sup>
     </button>
     <div>{styles.map(([style, count]) => {
       const selected = selectedStyles.includes(style);
@@ -249,7 +249,6 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     })}</div>
   </>;
   const playlistLabel = ru ? 'Плейлисты' : 'Playlists';
-  const allGenresLabel = ru ? 'Все жанры' : 'All genres';
   const contextPicker = playlist ? 'playlists' : 'genres';
   const activeSection = playlist ? collectionSections[1] : collectionSections[0];
   const SectionIcon = activeSection.icon;
@@ -261,7 +260,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     favorites: counts?.favorites ?? '—',
   };
   const activePlaylist = playlists.playlists.find(item => item.id === playlist);
-  const contextLabel = playlist ? activePlaylist?.name || playlistLabel : selectedStyles.length ? selectedStyles.join(', ') : allGenresLabel;
+  const contextLabel = playlist ? activePlaylist?.name || playlistLabel : selectedStyles.length ? selectedStyles.join(' + ') : allGenresLabel(ru);
 
   function choosePlaylist(id: string) {
     if (id !== playlist) window.history.pushState(null, '', '/dj?playlist=' + encodeURIComponent(id));
@@ -305,7 +304,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
           : <ListFilter className="vinyl-dj-picker-context-icon" size={18} aria-hidden="true" />}
         <span className="vinyl-dj-picker-label">{contextLabel}</span>
         {activePlaylist && <sup>{activePlaylist.items.length}</sup>}
-        {!playlist && selectedStyles.length > 0 && <sup>{selectedStyles.length}</sup>}
+        {!playlist && <sup>{selectedStyles.length || sectionCounts.collection}</sup>}
         <ChevronDown className="vinyl-dj-picker-chevron" aria-hidden="true" />
       </button>
     </div>

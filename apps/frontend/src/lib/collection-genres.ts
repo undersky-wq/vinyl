@@ -1,4 +1,5 @@
 export const MAX_SELECTED_STYLES = 5;
+export const allGenresLabel = (ru: boolean) => ru ? 'Все жанры' : 'All genres';
 
 export function countCollectionStyles(releases: { styles: string[] }[]) {
   const counts = new Map<string, number>();

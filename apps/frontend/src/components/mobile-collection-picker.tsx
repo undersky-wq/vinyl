@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AudioLines, Check, Disc3, Heart, Library, ListMusic, X } from 'lucide-react';
+import { allGenresLabel } from '../lib/collection-genres';
 import './mobile-collection-picker.css';
 
 export type MobileCollectionSection = 'collection' | 'playlists' | 'mixes' | 'originals' | 'favorites';
@@ -69,7 +70,7 @@ export function MobileCollectionPicker(props: Props) {
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={props.ru ? 'Найти жанр' : 'Find a genre'} aria-label={props.ru ? 'Поиск жанра' : 'Search genres'} />
           <p className="paper-mobile-picker__hint">{props.ru ? `Можно выбрать до ${props.maxGenres} жанров` : `Choose up to ${props.maxGenres} genres`}</p>
           <div className="paper-mobile-picker__list">
-            <button type="button" data-section="collection" aria-pressed={!draft.length} onClick={() => setDraft([])}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{props.ru ? 'Все жанры' : 'All genres'}</span></span>{!draft.length && <Check size={18} />}</button>
+            <button type="button" data-section="collection" aria-pressed={!draft.length} onClick={() => setDraft([])}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{allGenresLabel(props.ru)}</span></span>{!draft.length && <Check size={18} />}</button>
             {props.genres.filter(([style]) => style.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map(([style, count]) => {
               const selected = draft.includes(style);
               return <button type="button" key={style} data-section="collection" aria-pressed={selected} disabled={!selected && draft.length >= props.maxGenres} onClick={() => setDraft(current => selected ? current.filter(value => value !== style) : [...current, style])}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{style} <small>{count}</small></span></span>{selected && <Check size={18} />}</button>;

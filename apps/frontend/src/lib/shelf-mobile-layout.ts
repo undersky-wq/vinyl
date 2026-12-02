@@ -6,12 +6,16 @@ export function shelfMobileNavigationTop(width: number, searchBottom: number) {
   return searchBottom + shelfMobileGap(width) * 2;
 }
 
+export function shelfMobileContextTop(searchBottom: number) {
+  return searchBottom + 16;
+}
+
 export function shelfMobileLayout(width: number, height: number, searchBottom: number, navigationHeight: number, headingHeight: number, playerTop: number, compact: boolean, shelfHeadingGap?: number) {
   const gap = shelfMobileGap(width);
   const navigationTop = shelfMobileNavigationTop(width, searchBottom);
   // APK: context row at 91, first content at 126 (35px later). Anchor this
   // same rhythm to the browser's actual search baseline instead of the URL bar.
-  const headingTop = compact ? searchBottom + 16 : navigationTop + navigationHeight + Math.max(0, shelfHeadingGap ?? gap);
+  const headingTop = compact ? shelfMobileContextTop(searchBottom) : navigationTop + navigationHeight + Math.max(0, shelfHeadingGap ?? gap);
   const contentTop = compact ? headingTop + 35 : headingTop + headingHeight + gap;
   const contentBottom = Math.max(contentTop + 24, playerTop - gap);
   const available = Math.max(24, contentBottom - contentTop);
