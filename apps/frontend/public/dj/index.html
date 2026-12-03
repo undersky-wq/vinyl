@@ -78,6 +78,10 @@
     <button type="button" id="library-analyze">Анализировать библиотеку</button>
     <span id="library-analysis-status" role="status" aria-live="polite"></span>
   </div>
+  <div class="vinyl-dj-library-import">
+    <button id="library-local-add" type="button" aria-label="Добавить файлы с компьютера" title="Добавить файлы с компьютера">+ <span>Файлы</span></button>
+    <input id="library-local-files" type="file" accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.aac,.flac,.aif,.aiff" multiple hidden>
+  </div>
   <p id="library-empty" role="status">Загружаем коллекцию…</p>
   <div id="library-tracks" class="vinyl-dj-tracklist playlist-tracklist favorites-tracklist" role="list" aria-labelledby="library-heading"></div>
 </section>

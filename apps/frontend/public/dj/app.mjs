@@ -2,8 +2,8 @@ import {channelStrip} from './mixer.mjs?v=standard-eq';
 import {createDeck} from './deck.mjs?v=key-lock-only';
 import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock-only';
-import {connectLibrary} from './library.mjs?v=toggle-all-genres';
-import {installDjLanguage} from './language.mjs?v=key-lock-only';
+import {connectLibrary} from './library.mjs?v=local-library-files';
+import {installDjLanguage} from './language.mjs?v=local-library-files';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
 export function mountDj(root, libraryRoot, metadata){

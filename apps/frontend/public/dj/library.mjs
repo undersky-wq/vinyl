@@ -20,6 +20,7 @@ function catalogAnalysis(item){
 
 export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,onWindowTracks,saveOrder,refreshTrack}){
   const rows=root.querySelector('#library-tracks');
+  const library=rows.closest('.vinyl-dj-library');
   const content=document.createElement('div');
   content.className='vinyl-dj-library-rows';
   rows.style.setProperty('--dj-track-row-height',trackRowHeight+'px');
@@ -29,6 +30,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   const analyzeButton=root.querySelector('#library-analyze');
   const analysisStatus=root.querySelector('#library-analysis-status');
   const tracks=[];
+  const localTracks=[];
+  let nextLocalId=0;
   let visibleTracks=[];
   let mountedTracks=[];
   let rowFrame=0;
@@ -109,7 +112,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
         source:value.bpm?'auto':'',keyAnalyzed:true,
       };
       track.analysis=result;
-      saveCatalogAnalysis(item,result);
+      if(!track.local)saveCatalogAnalysis(item,result);
       const visible=tracks.find(entry=>entry.item.id===item.id&&entry.item.audioRevision===item.audioRevision);
       if(!disposed&&visible&&(!visible.analysis||visible===track)){
         visible.analysis=result;
@@ -256,7 +259,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     if(!disposed)scheduleRows();
   }
   async function moveTrack(track,target,after){
-    if(track===target||!canReorder())return;
+    if(track===target||track.local||target.local||!canReorder())return;
     const from=tracks.indexOf(track);
     const to=tracks.indexOf(target);
     if(from<0||to<0)return;
@@ -270,7 +273,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     const revision=catalogRevision;
     saving=true;
     try{
-      await saveOrder(playlist,tracks.map(({item})=>item.id));
+      await saveOrder(playlist,tracks.filter(track=>!track.local).map(({item})=>item.id));
     }catch{
       if(!disposed&&revision===catalogRevision){
         tracks.splice(0,tracks.length,...previous);
@@ -350,7 +353,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     };
     row.ondragend=endDrag;
     row.ondragover=event=>{
-      if(!dragged||dragged===track||!canReorder())return;
+      if(!dragged||dragged===track||dragged.local||track.local||!canReorder())return;
       event.preventDefault();
       event.dataTransfer.dropEffect='move';
       if(dropRow!==row)clearDropRow();
@@ -364,7 +367,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       if(dropRow===row&&!(event.relatedTarget instanceof Node&&row.contains(event.relatedTarget)))clearDropRow();
     };
     row.ondrop=event=>{
-      if(!dragged||!canReorder())return;
+      if(!dragged||dragged.local||track.local||!canReorder())return;
       event.preventDefault();
       const from=dragged;
       const box=row.getBoundingClientRect();
@@ -419,7 +422,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       else content.insertBefore(row,cursor);
     }
     mountedTracks=upcoming;
-    if(changed)onWindowTracks(mountedTracks.map(({item,playlistControl})=>({id:item.id,playlistControl})));
+    if(changed)onWindowTracks(mountedTracks.filter(track=>!track.local).map(({item,playlistControl})=>({id:item.id,playlistControl})));
   }
   function scheduleRows(){
     if(!rowFrame)rowFrame=requestAnimationFrame(()=>{rowFrame=0;renderWindow();});
@@ -429,7 +432,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     const sorted=sortByMetadata(tracks,sort,track=>{const analysis=trackAnalysis(track);return {bpm:analysis?.bpm,key:analysis?.musicalKey};});
     const visible=[];
     for(const track of sorted){
-      const matchesStyle=styles!==null&&(!styles.length||styles.some(style=>track.item.styles?.includes(style)));
+      const matchesStyle=track.local||styles!==null&&(!styles.length||styles.some(style=>track.item.styles?.includes(style)));
       const matches=matchesStyle&&matchingKeys.has(track)&&track.name.includes(query);
       track.visibleIndex=matches?visible.length:-1;
       if(matches)visible.push(track);
@@ -437,6 +440,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     visibleTracks=visible;
     content.style.height=visible.length*trackRowHeight+'px';
     renderWindow(true);
+    empty.hidden=visible.length>0;
+    analysisControls.hidden=!tracks.length;
     onVisibleTracks({
       tracks:visible.map(({item})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||''})),
       positions:visible.map((_,index)=>index*trackRowHeight),
@@ -490,13 +495,54 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     endDrag();
     for(const track of mountedTracks)track.visibleIndex=-1;
     tracks.length=0;
+    tracks.push(...localTracks);
     for(const item of items)tracks.push(makeTrack(item));
     rows.scrollTop=0;
     publishKeyValues();
     refreshList();
-    empty.hidden=tracks.length>0;
-    analysisControls.hidden=!tracks.length;
   }
+  function addLocalFiles(files){
+    const added=[];
+    for(const file of files){
+      if(!file.size||!(file.type.startsWith('audio/')||/\.(mp3|wav|ogg|opus|m4a|aac|flac|aiff?)$/i.test(file.name)))continue;
+      if([...localTracks,...added].some(track=>track.file.name===file.name&&track.file.size===file.size&&track.file.lastModified===file.lastModified))continue;
+      const title=file.name.replace(/\.[^.]+$/,'')||file.name;
+      const track={
+        local:true,file,name:title.toLocaleLowerCase(),visibleIndex:-1,
+        item:{id:'local-dj-'+(++nextLocalId),title,artist:'',cover:''},
+      };
+      trackIdsByFile.set(file,track.item.id);
+      added.push(track);
+    }
+    if(!added.length){notice('Нет новых аудиофайлов для библиотеки.');return;}
+    localTracks.unshift(...added);
+    tracks.unshift(...added);
+    rows.scrollTop=0;
+    publishKeyValues();
+    refreshList();
+    notice('Добавлено файлов: '+added.length);
+  }
+  const localPicker=library.querySelector('#library-local-files');
+  library.querySelector('#library-local-add').onclick=()=>localPicker.click();
+  localPicker.onchange=()=>{
+    if(localPicker.files.length)addLocalFiles(localPicker.files);
+    localPicker.value='';
+  };
+  library.addEventListener('dragover',event=>{
+    if(!Array.from(event.dataTransfer?.types??[]).includes('Files'))return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect='copy';
+    library.classList.add('is-file-drop-target');
+  },{signal:deckListeners.signal});
+  library.addEventListener('dragleave',event=>{
+    if(!(event.relatedTarget instanceof Node&&library.contains(event.relatedTarget)))library.classList.remove('is-file-drop-target');
+  },{signal:deckListeners.signal});
+  library.addEventListener('drop',event=>{
+    library.classList.remove('is-file-drop-target');
+    if(!event.dataTransfer?.files.length)return;
+    event.preventDefault();
+    addLocalFiles(event.dataTransfer.files);
+  },{signal:deckListeners.signal});
   const resizeRows=new ResizeObserver(scheduleRows);
   resizeRows.observe(rows);
   rows.addEventListener('scroll',scheduleRows,{passive:true,signal:deckListeners.signal});

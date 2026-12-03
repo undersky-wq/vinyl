@@ -121,6 +121,12 @@ html body .dj-recording-dialog .square-cover-editor input[type=range] { accent-c
 .vinyl-dj-library-region:has(.collection-navigator) .vinyl-dj-library-filters { margin-inline-end:24px; }
 .vinyl-dj-library-list .collection-navigator { z-index:1; }
 .vinyl-dj-library { display:flex;flex-direction:column;width:100%;min-height:0; }
+.vinyl-dj-library.is-file-drop-target { outline:1px dashed var(--shelf-web-ink);outline-offset:-1px; }
+.vinyl-dj-library-import { display:flex;flex:none;justify-content:flex-end; }
+.vinyl-dj-library-import button {
+  min-height:32px;padding:4px 8px;border:0;background:none;color:var(--shelf-web-muted);font:var(--shelf-compact-track-font);cursor:pointer;
+}
+.vinyl-dj-library-import button:hover,.vinyl-dj-library-import button:focus-visible { color:var(--shelf-web-ink); }
 .vinyl-dj-library-filters { position:relative;z-index:2;flex:none; }
 .vinyl-dj-library-filters .paper-playlist-sort {
   display:grid;gap:var(--dj-library-gap);

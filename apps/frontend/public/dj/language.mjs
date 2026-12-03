@@ -2,6 +2,10 @@ const labels=new Map(Object.entries({
   'Коллекция':'Collection',
   'Плейлист':'Playlist',
   'Библиотека':'Library',
+  'Файлы':'Files',
+  'Добавить файлы с компьютера':'Add files from this device',
+  'Перетащи аудиофайлы сюда или нажми «Файлы».':'Drop audio files here or click Files.',
+  'Нет новых аудиофайлов для библиотеки.':'No new audio files to add.',
   'Трек':'Track',
   'Исполнитель':'Artist',
   'Тональность':'Key',
@@ -124,6 +128,7 @@ const labels=new Map(Object.entries({
 }));
 
 const dynamicLabels=[
+  [/^Добавлено файлов: (\d+)$/u,'Files added: $1'],
   [/^(Включить луп|Выйти из лупа) · долей: (\d+)$/u,
     (_,action,beats)=>labels.get(action)+' · '+beats+(beats==='1'?' beat':' beats')],
   [/^(Анализ|Анализ завершён|Анализ остановлен): (\d+\/\d+)(?: · не обработано: (\d+))?$/u,
