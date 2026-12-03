@@ -162,7 +162,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const version = '?v=dj-local-library-files';
-    const moduleUrl = '/dj/app.mjs?v=dj-local-library-files';
+    const moduleUrl = '/dj/app.mjs?v=dj-local-library-tags';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });

@@ -1,6 +1,7 @@
 import {formatBpm} from './tempo.mjs';
 import {analyses,analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatalogAnalysis,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
+import {readLocalTrackTags} from './local-track-tags.mjs?v=id3';
 
 const trackRowHeight=52;
 const trackOverscan=5;
@@ -32,6 +33,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   const tracks=[];
   const localTracks=[];
   let nextLocalId=0;
+  let localTagQueue=Promise.resolve();
+  let localTagFrame=0;
   let visibleTracks=[];
   let mountedTracks=[];
   let rowFrame=0;
@@ -292,9 +295,28 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       analysis:catalogAnalysis(item),gridKey:correctionKey,grid:correctionKey?analyses.get(correctionKey):undefined,
     };
   }
+  function renderTrackIdentity(track){
+    const {row,sleeve,nameField,item:{artist,title,cover}}=track;
+    if(!row)return;
+    if(cover&&!sleeve.firstChild){
+      const image=document.createElement('img');
+      image.alt='';
+      image.draggable=false;
+      image.loading='lazy';
+      image.decoding='async';
+      image.src=cover;
+      sleeve.append(image);
+    }
+    nameField.replaceChildren();
+    if(artist)nameField.append(trackField('playlist-track__artist',artist));
+    nameField.append(trackField('playlist-track__name',title));
+    nameField.title=[artist,title].filter(Boolean).join(' — ');
+    for(const button of row.querySelectorAll('button[data-deck]')){
+      button.setAttribute('aria-label','Загрузить '+title+' в деку '+button.dataset.deck);
+    }
+  }
   function makeRow(track){
     const {item}=track;
-    const {title,artist,cover}=item;
     const duration=Number.isFinite(item.durationSec)&&item.durationSec>0
       ? Math.floor(item.durationSec/60)+':'+String(Math.floor(item.durationSec%60)).padStart(2,'0')
       : item.durationRaw||'—';
@@ -304,15 +326,6 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     if(item.id)row.dataset.trackId=item.id;
     row.setAttribute('role','listitem');
     const sleeve=trackField('playlist-track__cover');
-    if(cover){
-      const image=document.createElement('img');
-      image.alt='';
-      image.draggable=false;
-      image.loading='lazy';
-      image.decoding='async';
-      image.src=cover;
-      sleeve.append(image);
-    }
     const grip=document.createElement('button');
     grip.type='button';
     grip.className='vinyl-dj-track-grip';
@@ -323,31 +336,28 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     grip.title=grip.dataset.djLabel;
     const number=trackField('playlist-track__number');
     const name=trackField('playlist-track__title');
-    if(artist)name.append(trackField('playlist-track__artist',artist));
-    name.append(trackField('playlist-track__name',title));
-    name.title=[artist,title].filter(Boolean).join(' — ');
     const bpm=trackField('playlist-track__bpm');
     const key=trackField('playlist-track__key');
     const time=trackField('playlist-track__time',duration);
     const playlistControl=trackField('vinyl-dj-playlist-control');
     const actions=trackField('playlist-track__actions');
-    Object.assign(track,{row,number,bpm,key,playlistControl});
+    Object.assign(track,{row,sleeve,nameField:name,number,bpm,key,playlistControl});
     renderAnalysis(track);
     for(const deck of Object.values(decks)){
       const button=document.createElement('button');
       button.type='button';
       button.textContent=deck.id;
       button.dataset.deck=deck.id;
-      button.setAttribute('aria-label','Загрузить '+title+' в деку '+deck.id);
       button.onclick=()=>loadCatalogTrack(track,deck,button);
       actions.append(button);
     }
     row.append(sleeve,grip,number,name,bpm,key,time,playlistControl,actions);
+    renderTrackIdentity(track);
     row.ondragstart=event=>{
       const button=event.target.closest('button');
       if((button&&button!==grip)||!event.dataTransfer){event.preventDefault();return;}
       event.dataTransfer.effectAllowed='copyMove';
-      event.dataTransfer.setData('text/plain',title);
+      event.dataTransfer.setData('text/plain',track.item.title);
       dragged=track;
       row.classList.add('is-dragging');
     };
@@ -451,6 +461,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     if(button.disabled)return;
     button.disabled=true;
     try{
+      if(track.local)await readTags(track);
+      if(disposed)return;
       let item=track.item;
       const metadata={
         ...item,analysis:track.analysis,gridKey:track.gridKey,parseKey,
@@ -501,6 +513,19 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     publishKeyValues();
     refreshList();
   }
+  function readTags(track){
+    return track.tagsReady??=(async()=>{
+      if(disposed||!(/\.mp3$/i.test(track.file.name)||/^audio\/(mpeg|mp3)$/i.test(track.file.type)))return;
+      const tags=await readLocalTrackTags(track.file).catch(()=>null);
+      if(!tags||disposed||!Object.values(tags).some(Boolean))return;
+      if(tags.title)track.item.title=tags.title;
+      if(tags.artist)track.item.artist=tags.artist;
+      if(tags.cover)track.item.cover=URL.createObjectURL(tags.cover);
+      track.name=[track.item.artist,track.item.title].filter(Boolean).join(' — ').toLocaleLowerCase();
+      renderTrackIdentity(track);
+      if(!localTagFrame)localTagFrame=requestAnimationFrame(()=>{localTagFrame=0;refreshList();});
+    })();
+  }
   function addLocalFiles(files){
     const added=[];
     for(const file of files){
@@ -520,6 +545,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     rows.scrollTop=0;
     publishKeyValues();
     refreshList();
+    for(const track of added)localTagQueue=localTagQueue.then(()=>readTags(track));
     notice('Добавлено файлов: '+added.length);
   }
   const localPicker=library.querySelector('#library-local-files');
@@ -584,6 +610,10 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       sort=nextSort;selectedKeys=keys;
       rows.scrollTop=0;refreshList();
     },
-    dispose(){disposed=true;unsubscribeGrid();batch?.abort();deckListeners.abort();resizeRows.disconnect();cancelAnimationFrame(rowFrame);endDrag();},
+    dispose(){
+      disposed=true;unsubscribeGrid();batch?.abort();deckListeners.abort();resizeRows.disconnect();
+      cancelAnimationFrame(rowFrame);cancelAnimationFrame(localTagFrame);endDrag();
+      for(const {item:{cover}} of localTracks)if(cover)URL.revokeObjectURL(cover);
+    },
   };
 }
