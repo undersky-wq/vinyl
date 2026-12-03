@@ -18,12 +18,13 @@ type Props = {
   sections: { key: MobileCollectionSection; label: string; count: number | string }[];
   genres: [string, number][];
   selectedGenres: string[];
+  genresOff?: boolean;
   playlists: { id: string; name: string; count: number }[];
   selectedPlaylist: string | null;
   maxGenres: number;
   onClose: () => void;
   onSection: (section: MobileCollectionSection) => void;
-  onGenres: (styles: string[]) => void;
+  onGenres: (styles: string[], off?: boolean) => void;
   onPlaylist: (id: string) => void;
 };
 
@@ -32,11 +33,14 @@ export function MobileCollectionPicker(props: Props) {
   const titleId = useId();
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<string[]>([]);
+  const [draftOff, setDraftOff] = useState(false);
+  const allGenresActive = !draftOff && !draft.length;
   const open = props.kind !== null;
   useEffect(() => {
     if (!open) return;
     setSearch('');
     setDraft(props.selectedGenres);
+    setDraftOff(props.genresOff ?? false);
     const element = dialog.current;
     if (!element) return;
     const previousFocus = document.activeElement as HTMLElement | null;
@@ -48,7 +52,7 @@ export function MobileCollectionPicker(props: Props) {
       document.documentElement.style.overflow = previousOverflow;
       if (previousFocus?.isConnected) previousFocus.focus();
     };
-  }, [open, props.kind, props.selectedGenres]);
+  }, [open, props.kind, props.selectedGenres, props.genresOff]);
 
   if (!open || typeof document === 'undefined') return null;
   const MusicIcon = props.section === 'originals' ? AudioLines : Disc3;
@@ -70,14 +74,20 @@ export function MobileCollectionPicker(props: Props) {
           <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={props.ru ? 'Найти жанр' : 'Find a genre'} aria-label={props.ru ? 'Поиск жанра' : 'Search genres'} />
           <p className="paper-mobile-picker__hint">{props.ru ? `Можно выбрать до ${props.maxGenres} жанров` : `Choose up to ${props.maxGenres} genres`}</p>
           <div className="paper-mobile-picker__list">
-            <button type="button" data-section="collection" aria-pressed={!draft.length} onClick={() => setDraft([])}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{allGenresLabel(props.ru)}</span></span>{!draft.length && <Check size={18} />}</button>
+            <button type="button" data-section="collection" aria-pressed={allGenresActive} onClick={() => {
+              setDraft([]);
+              setDraftOff(props.genresOff !== undefined && allGenresActive);
+            }}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{allGenresLabel(props.ru)}</span></span>{allGenresActive && <Check size={18} />}</button>
             {props.genres.filter(([style]) => style.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map(([style, count]) => {
               const selected = draft.includes(style);
-              return <button type="button" key={style} data-section="collection" aria-pressed={selected} disabled={!selected && draft.length >= props.maxGenres} onClick={() => setDraft(current => selected ? current.filter(value => value !== style) : [...current, style])}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{style} <small>{count}</small></span></span>{selected && <Check size={18} />}</button>;
+              return <button type="button" key={style} data-section="collection" aria-pressed={selected} disabled={!selected && draft.length >= props.maxGenres} onClick={() => {
+                setDraftOff(false);
+                setDraft(current => selected ? current.filter(value => value !== style) : [...current, style]);
+              }}><span className="paper-mobile-picker__section"><Library size={18} aria-hidden="true" /><span>{style} <small>{count}</small></span></span>{selected && <Check size={18} />}</button>;
             })}
             {search.trim() && !props.genres.some(([style]) => style.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())) && <p>{props.ru ? 'Ничего не найдено' : 'No genres found'}</p>}
           </div>
-          <footer><button type="button" onClick={() => { props.onGenres(draft); props.onClose(); }}>{props.ru ? 'Применить' : 'Apply'}{draft.length ? ` (${draft.length})` : ''}</button></footer>
+          <footer><button type="button" onClick={() => { props.onGenres(draft, draftOff); props.onClose(); }}>{props.ru ? 'Применить' : 'Apply'}{draft.length ? ` (${draft.length})` : ''}</button></footer>
         </> : <>
           {props.kind === 'playlists' && <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder={props.ru ? 'Найти плейлист' : 'Find a playlist'} aria-label={props.ru ? 'Поиск плейлиста' : 'Search playlists'} />}
           <div className="paper-mobile-picker__list">

@@ -28,7 +28,7 @@ type DjController = {
   dispose: () => void;
   setLanguage: (lang: SiteLang) => void;
   search: (value: string) => void;
-  filterStyles: (values: string[]) => void;
+  filterStyles: (values: string[] | null) => void;
   setPlaylist: (playlist?: string, refresh?: boolean) => void;
   setTrackFilter: (sort: TrackSort, keys: number[]) => void;
 };
@@ -40,8 +40,10 @@ type LibraryMenuTarget = { id: string; playlistControl: HTMLElement };
 
 function readStyles() {
   const hash = new URLSearchParams(window.location.hash.slice(1));
+  if (hash.get('genres') === 'off') return null;
   return [...new Set((hash.get('styles') ?? '').split(',').filter(Boolean))].slice(0, MAX_SELECTED_STYLES);
 }
+const NO_SELECTED_STYLES: string[] = [];
 
 type DjWorkspaceProps = { lang: SiteLang; styles: [string, number][]; releaseCount: number; loadSettings: DjLoadSettings };
 
@@ -73,7 +75,9 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
   const lastMembership = useRef<{ playlist?: string; membership?: string }>({});
   const currentPlaylists = useRef(playlists);
   const currentPlaylist = useRef(playlist);
-  const [selectedStyles, setSelectedStyles] = useState<string[]>([]);
+  const [styleFilter, setStyleFilter] = useState<string[] | null>(NO_SELECTED_STYLES);
+  const selectedStyles = styleFilter ?? NO_SELECTED_STYLES;
+  const allGenresActive = styleFilter !== null && !selectedStyles.length;
   const [sort, setSort] = useState<TrackSort>(null);
   const [keys, setKeys] = useState<number[]>([]);
   const [keyValues, setKeyValues] = useState<(string | null | undefined)[]>([]);
@@ -117,7 +121,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
   useEffect(() => {
     const update = () => {
       const selection = readStyles();
-      setSelectedStyles(selection);
+      setStyleFilter(selection);
       controller.current?.filterStyles(selection);
     };
     update();
@@ -125,21 +129,23 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     return () => window.removeEventListener('hashchange', update);
   }, []);
 
-  function toggleStyle(style: string | null) {
-    if (style && !selectedStyles.includes(style) && selectedStyles.length >= MAX_SELECTED_STYLES) return;
-    const next = style === null ? [] : selectedStyles.includes(style)
+  function toggleStyle(style: string) {
+    if (!selectedStyles.includes(style) && selectedStyles.length >= MAX_SELECTED_STYLES) return;
+    const next = selectedStyles.includes(style)
       ? selectedStyles.filter(value => value !== style) : [...selectedStyles, style];
     applyStyles(next);
   }
 
-  function applyStyles(next: string[]) {
+  function applyStyles(next: string[] | null) {
     const url = new URL(window.location.href);
     const hash = new URLSearchParams(url.hash.slice(1));
-    if (next.length) hash.set('styles', next.join(','));
+    if (next?.length) hash.set('styles', next.join(','));
     else hash.delete('styles');
+    if (next === null) hash.set('genres', 'off');
+    else hash.delete('genres');
     url.hash = hash.toString();
     window.history.replaceState(window.history.state, '', url);
-    setSelectedStyles(next);
+    setStyleFilter(next);
     controller.current?.filterStyles(next);
   }
 
@@ -154,7 +160,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const version = '?v=dj-key-lock-only';
-    const moduleUrl = '/dj/app.mjs?v=dj-key-lock-only';
+    const moduleUrl = '/dj/app.mjs?v=dj-signalsmith-default-genres';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -237,7 +243,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
 
   const ru = uiLang === 'ru';
   const genreChoices = <>
-    <button type="button" aria-pressed={!selectedStyles.length} onClick={() => toggleStyle(null)}>
+    <button type="button" aria-pressed={allGenresActive} onClick={() => applyStyles(allGenresActive ? null : [])}>
       {allGenresLabel(ru)} <sup>{releaseCount}</sup>
     </button>
     <div>{styles.map(([style, count]) => {
@@ -300,6 +306,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
         <ChevronDown className="vinyl-dj-picker-chevron" aria-hidden="true" />
       </button>
       <button type="button" aria-haspopup="dialog" aria-expanded={mobilePicker === contextPicker}
+        data-filter-off={!playlist && styleFilter === null || undefined}
         aria-label={playlist ? (ru ? 'Выбрать плейлист' : 'Choose playlist') : (ru ? 'Выбрать жанры' : 'Choose genres')}
         onClick={() => setMobilePicker(contextPicker)}>
         {playlist
@@ -307,22 +314,22 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
           : <ListFilter className="vinyl-dj-picker-context-icon" size={18} aria-hidden="true" />}
         <span className="vinyl-dj-picker-label">{contextLabel}</span>
         {activePlaylist && <sup>{activePlaylist.items.length}</sup>}
-        {!playlist && <sup>{selectedStyles.length || sectionCounts.collection}</sup>}
+        {!playlist && styleFilter !== null && <sup>{selectedStyles.length || sectionCounts.collection}</sup>}
         <ChevronDown className="vinyl-dj-picker-chevron" aria-hidden="true" />
       </button>
     </div>
     <MobileCollectionPicker layout="dj" kind={mobilePicker} ru={ru} section={activeSection.id}
       music={[]} onMusic={() => {}}
       sections={collectionSections.map(item => ({key: item.id, label: ru ? item.ru : item.en, count: sectionCounts[item.id]}))}
-      genres={styles} selectedGenres={selectedStyles} maxGenres={MAX_SELECTED_STYLES}
+      genres={styles} selectedGenres={selectedStyles} maxGenres={MAX_SELECTED_STYLES} genresOff={styleFilter === null}
       playlists={playlists.playlists.map(item => ({id: item.id, name: item.name, count: item.items.length}))}
       selectedPlaylist={playlist ?? null} onClose={() => setMobilePicker(null)}
       onSection={section => {
         const href = collectionSections.find(item => item.id === section)?.href;
         if (href && section !== activeSection.id) router.push(href, {scroll: false});
       }}
-      onGenres={applyStyles} onPlaylist={choosePlaylist} />
-    {!playlist && styles.length > 0 &&
+      onGenres={(styles, off) => applyStyles(off ? null : styles)} onPlaylist={choosePlaylist} />
+    {!playlist &&
       <nav className="paper-styles vinyl-dj-genres" aria-label={ru ? 'Жанры коллекции' : 'Collection genres'}>{genreChoices}</nav>
     }
     {playlist &&

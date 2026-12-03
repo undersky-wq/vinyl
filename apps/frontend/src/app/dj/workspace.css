@@ -246,6 +246,7 @@ html body .paper-section-page--dj .vinyl-dj-tracklist :is(.playlist-track__numbe
     font:var(--paper-context-font);letter-spacing:var(--paper-context-spacing);cursor:pointer;
   }
   .vinyl-dj-mobile-pickers button:first-child { flex:none; }
+  .vinyl-dj-mobile-pickers button[data-filter-off] { color:var(--shelf-web-muted); }
   .vinyl-dj-mobile-pickers button span {
     min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }

@@ -2,7 +2,7 @@ import {channelStrip} from './mixer.mjs?v=standard-eq';
 import {createDeck} from './deck.mjs?v=key-lock-only';
 import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock-only';
-import {connectLibrary} from './library.mjs?v=standard-eq';
+import {connectLibrary} from './library.mjs?v=toggle-all-genres';
 import {installDjLanguage} from './language.mjs?v=key-lock-only';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
@@ -16,7 +16,7 @@ function notice(message){$('notice').textContent=message;$('notice').hidden=fals
 const first=root.querySelector('.deck'),second=first.cloneNode(true);first.after(second);$('audio').remove();
 const decks={};
 const signalsmithPreview=globalThis.isSecureContext
-  && new URLSearchParams(location.search).get('keylock')==='signalsmith';
+  && new URLSearchParams(location.search).get('keylock')!=='legacy';
 for(const [id,root]of [['A',first],['B',second]]){
   root.id='deck-'+id;root.dataset.deck=id;root.setAttribute('aria-label','Дека '+id);
   for(const el of root.querySelectorAll('[id]')){el.dataset.control=el.id;el.id=id+'-'+el.id;}

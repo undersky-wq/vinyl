@@ -429,7 +429,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     const sorted=sortByMetadata(tracks,sort,track=>{const analysis=trackAnalysis(track);return {bpm:analysis?.bpm,key:analysis?.musicalKey};});
     const visible=[];
     for(const track of sorted){
-      const matchesStyle=!styles.length||styles.some(style=>track.item.styles?.includes(style));
+      const matchesStyle=styles!==null&&(!styles.length||styles.some(style=>track.item.styles?.includes(style)));
       const matches=matchesStyle&&matchingKeys.has(track)&&track.name.includes(query);
       track.visibleIndex=matches?visible.length:-1;
       if(matches)visible.push(track);
