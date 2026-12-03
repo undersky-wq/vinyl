@@ -35,7 +35,7 @@ export function makeLoopSource(context,buffer,rate,destination){
   source.connect(destination);return source;
 }
 export class LoopTransport extends EventTarget{
-  constructor(media){super();this.level=media.volume;this.crossfade=1;this.inputLevel=1;this.eq={low:0,mid:0,high:0};Object.assign(this,{media,context:null,buffer:null,range:null,bufferMode:false,source:null,running:false,position:0,started:0,rate:1,generation:0,lastPulse:0});
+  constructor(media,experiment=false){super();this.experiment=experiment;this.level=media.volume;this.crossfade=1;this.inputLevel=1;this.eq={low:0,mid:0,high:0};Object.assign(this,{media,context:null,buffer:null,range:null,bufferMode:false,source:null,running:false,position:0,started:0,rate:1,generation:0,lastPulse:0});
     for(const type of ['loadedmetadata','timeupdate','play','pause','ended','error'])media.addEventListener(type,()=>{if(this.usesBuffer&&['play','pause','ended','timeupdate'].includes(type))return;this.dispatchEvent(new Event(type));});
   }
   get usesBuffer(){return this.bufferMode||!!this.range;}
@@ -57,6 +57,22 @@ export class LoopTransport extends EventTarget{
     this.mediaGain.gain.cancelAndHoldAtTime(when);
     this.mediaGain.gain.linearRampToValueAtTime(value,when+.005);
   }
+  async preparePitch(context,localPreview){
+    if(this.experiment&&context.audioWorklet){
+      this.experimentalSetup??=import('./signalsmith-key-lock.mjs?v=key-lock-only').then(async ({createSignalsmithKeyLock})=>{
+        const engine=await createSignalsmithKeyLock(context);
+        if(this.disposed){engine.dispose();return false;}
+        this.experimentalPitch=engine;
+        return engine;
+      }).catch(()=>false);
+      let timeout;
+      const engine=await Promise.race([
+        this.experimentalSetup,new Promise(resolve=>{timeout=setTimeout(()=>resolve(false),4000);}),
+      ]).finally(()=>clearTimeout(timeout));
+      if(engine)return engine;
+    }
+    return prepareKeyLock(context,localPreview);
+  }
   replaceTrack(url,decoded,context,pitchLock,playing,pitchReady){
     this.pendingLoop=null;
     ++this.generation;this.endScrub();this.connectOutput(context);
@@ -66,12 +82,12 @@ export class LoopTransport extends EventTarget{
     this.media.pause();this.media.src=url;this.media.load();
     if(decoded&&pitchReady&&!this.pitchNode){
       try{
-        const node=typeof pitchReady==='function'
+        const node=pitchReady.input??(typeof pitchReady==='function'
           ?this.createPreviewPitch(context,pitchReady)
           :new AudioWorkletNode(context,'vinyl-key-lock',{
             outputChannelCount:[2],channelCount:2,channelCountMode:'explicit',
-          });
-        node.connect(this.channel.input);
+          }));
+        (pitchReady.output??node).connect(this.channel.input);
         this.pitchNode=node;
       }catch{/* Keep ordinary playback if the browser cannot create the worklet. */}
     }
@@ -150,14 +166,17 @@ export class LoopTransport extends EventTarget{
     if(this.gain)this.gain.gain.setTargetAtTime(value,this.context.currentTime,.005);
   }
   get canPreservePitch(){return !this.usesBuffer||!!this.pitchNode;}
+  get usesSignalsmith(){return !!this.experimentalPitch&&this.pitchNode===this.experimentalPitch.input;}
   get preservesPitch(){return this.canPreservePitch&&this.media.preservesPitch;}
   set preservesPitch(value){
     this.media.preservesPitch=value;
-    if(this.previewPitchParams)this.previewPitchParams.enabled[0]=Number(value);
+    if(this.usesSignalsmith)this.updatePitchRate();
+    else if(this.previewPitchParams)this.previewPitchParams.enabled[0]=Number(value);
     else this.pitchNode?.parameters.get('enabled').setValueAtTime(Number(value),this.context.currentTime);
   }
   updatePitchRate(){
-    if(this.previewPitchParams)this.previewPitchParams.rate[0]=this.playbackRate;
+    if(this.usesSignalsmith)this.experimentalPitch.setPitch(this.playbackRate,this.media.preservesPitch);
+    else if(this.previewPitchParams)this.previewPitchParams.rate[0]=this.playbackRate;
     else this.pitchNode?.parameters.get('rate').setValueAtTime(this.playbackRate,this.context.currentTime);
   }
   stopSource(when=this.context?.currentTime??0){
@@ -245,5 +264,5 @@ export class LoopTransport extends EventTarget{
     this.dispatchEvent(new Event('timeupdate'));
   }
   pulse(now){this.applyPendingLoop(.024);if(this.usesBuffer&&now-this.lastPulse>80){this.lastPulse=now;this.dispatchEvent(new Event('timeupdate'));}}
-  dispose(){this.endScrub();this.pause();this.stopSource();this.media.removeAttribute('src');this.media.load();this.mediaSource?.disconnect();this.mediaGain?.disconnect();if(this.previewPitchParams&&this.pitchNode)this.pitchNode.onaudioprocess=null;this.pitchNode?.disconnect();this.pitchNode?.port?.close();this.channel?.dispose();this.gain?.disconnect();}
+  dispose(){this.disposed=true;this.endScrub();this.pause();this.stopSource();this.media.removeAttribute('src');this.media.load();this.mediaSource?.disconnect();this.mediaGain?.disconnect();if(this.previewPitchParams&&this.pitchNode)this.pitchNode.onaudioprocess=null;if(!this.usesSignalsmith){this.pitchNode?.disconnect();this.pitchNode?.port?.close();}this.experimentalPitch?.dispose();this.channel?.dispose();this.gain?.disconnect();}
 }

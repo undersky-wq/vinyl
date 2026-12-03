@@ -4,7 +4,7 @@ import {trackGain} from './mixer.mjs?v=dj-auto-gain';
 import {clampRate,effectiveRate,effectiveBpm,formatBpm,estimateTapBpm} from './tempo.mjs';
 import {makeLoop,resizeLoop} from './beatgrid.mjs';
 import {limitScrubRate,WaveHold,syncPosition,waveThrowAt} from './wave-interaction.mjs?v=vinyl-throw';
-import {LoopTransport,prepareKeyLock} from './loop-transport.mjs?v=continuous-scrub';
+import {LoopTransport} from './loop-transport.mjs?v=key-lock-only';
 import {analyses,automaticAnalyses,trackFingerprint,analyzeDecoded,MAX_ANALYSIS_BYTES,withGridCorrection} from './analysis-store.mjs?v=library-bpm';
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 const loopLengths=[1,2,4,8,16,32];
@@ -16,12 +16,12 @@ function previewTrackId(file){
   }
   return previewTrackIds.get(file);
 }
-export function createDeck(root,id,notice,{djAutoKeyLock=false,djAutoGain=true,djAutoGainStrength=100}={},parseMusicalKey,localPreview=false){
+export function createDeck(root,id,notice,{djAutoKeyLock=false,djAutoGain=true,djAutoGainStrength=100}={},parseMusicalKey,localPreview=false,signalsmithPreview=false){
 const controls=new Map([...root.querySelectorAll('[data-control]')].map(el=>[el.dataset.control,el]));
 const $=name=>controls.get(name);
 const tapButton=$('bpm-tap');
 const media=document.createElement('audio');media.preload='metadata';media.dataset.deck=id;root.append(media);
-const audio=new LoopTransport(media);
+const audio=new LoopTransport(media,signalsmithPreview);
 let syncEngine;
 let activeLoad;
 const trackMetadata=new WeakMap();
@@ -258,7 +258,7 @@ async function prepareTrack(index,autoplay,signal){
       decoded=await state.context.decodeAudioData(bytes.slice(0));
     }catch{/* Unsupported decoders can still fall back to the media element. */}
   }
-  const pitchReady=decoded&&await prepareKeyLock(state.context,localPreview);
+  const pitchReady=decoded&&await audio.preparePitch(state.context,localPreview);
   if(signal.aborted||token!==state.loadID)return;
   const startPlaying=state.nextPlaying;
   state.pendingTrack=0;
@@ -339,10 +339,11 @@ function syncAudioUI(){
   const unavailable=!audio.canPreservePitch;
   const keyLock=$('pitch');
   keyLock.disabled=unavailable;
+  if(signalsmithPreview)keyLock.dataset.keyLockEngine=audio.usesSignalsmith?'signalsmith':state.index>=0?'fallback':'waiting';
   keyLock.setAttribute('aria-pressed',String(pitchLock&&!unavailable));
   keyLock.setAttribute('data-site-tooltip',unavailable
     ?'Браузер не запустил коррекцию тональности'
-    :'Сохранять тональность при изменении темпа');
+    :'Сохранять тональность при изменении темпа'+(signalsmithPreview?(audio.usesSignalsmith?' · Signalsmith':' · стандартный движок'):''));
 }
 function prepareSync(){
   cancelHold();

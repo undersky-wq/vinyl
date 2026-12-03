@@ -1,9 +1,9 @@
 import {channelStrip} from './mixer.mjs?v=standard-eq';
-import {createDeck} from './deck.mjs?v=instant-wave-grab';
+import {createDeck} from './deck.mjs?v=key-lock-only';
 import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
-import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=sync-pitch-lock';
+import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock-only';
 import {connectLibrary} from './library.mjs?v=standard-eq';
-import {installDjLanguage} from './language.mjs?v=dj-empty-wave-file';
+import {installDjLanguage} from './language.mjs?v=key-lock-only';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
 export function mountDj(root, libraryRoot, metadata){
@@ -15,12 +15,14 @@ const isFileDrag=event=>event.dataTransfer?.types.includes('Files');
 function notice(message){$('notice').textContent=message;$('notice').hidden=false;clearTimeout(state.noticeTimer);state.noticeTimer=setTimeout(()=>$('notice').hidden=true,6500);}
 const first=root.querySelector('.deck'),second=first.cloneNode(true);first.after(second);$('audio').remove();
 const decks={};
+const signalsmithPreview=globalThis.isSecureContext
+  && new URLSearchParams(location.search).get('keylock')==='signalsmith';
 for(const [id,root]of [['A',first],['B',second]]){
   root.id='deck-'+id;root.dataset.deck=id;root.setAttribute('aria-label','Дека '+id);
   for(const el of root.querySelectorAll('[id]')){el.dataset.control=el.id;el.id=id+'-'+el.id;}
   for(const label of root.querySelectorAll('label[for]'))label.htmlFor=id+'-'+label.htmlFor;
   root.querySelector('.shortcut').textContent='Пробел — выбранная дека';
-  const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message),metadata.loadSettings,metadata.parseKey,metadata.localPreview);decks[id]=deck;
+  const deck=createDeck(root,id,message=>notice('Дека '+id+': '+message),metadata.loadSettings,metadata.parseKey,metadata.localPreview,signalsmithPreview);decks[id]=deck;
   const identity=root.querySelector('.deck-track-identity');
   const fileTarget=document.createElement('button');
   fileTarget.type='button';fileTarget.className='deck-file-target';fileTarget.textContent=id;

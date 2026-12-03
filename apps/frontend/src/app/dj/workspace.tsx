@@ -153,8 +153,8 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const version = '?v=dj-sync-pitch-lock';
-    const moduleUrl = '/dj/app.mjs?v=dj-instant-wave-grab';
+    const version = '?v=dj-key-lock-only';
+    const moduleUrl = '/dj/app.mjs?v=dj-key-lock-only';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -263,7 +263,10 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
   const contextLabel = playlist ? activePlaylist?.name || playlistLabel : selectedStyles.length ? selectedStyles.join(' + ') : allGenresLabel(ru);
 
   function choosePlaylist(id: string) {
-    if (id !== playlist) window.history.pushState(null, '', '/dj?playlist=' + encodeURIComponent(id));
+    if (id === playlist) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('playlist', id);
+    window.history.pushState(null, '', url.pathname + url.search);
   }
   const playlistChoices = <>
     {playlists.isLoading && <span>{ru ? 'Загрузка плейлистов…' : 'Loading playlists…'}</span>}
