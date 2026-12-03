@@ -88,9 +88,15 @@ export class AudioService {
     private readonly configService: ConfigService,
   ) {}
 
-  async openDjTrack(audioFileId: string, revision?: string) {
+  async openDjTrack(audioFileId: string, revision?: string, guest?: {
+    playbackRequiresRegistration: boolean;
+    allowGuestMixPlayback: boolean;
+  }) {
+    const publicReleases: Prisma.ReleaseWhereInput[] = [{ isOriginal: true }];
+    if (guest?.allowGuestMixPlayback === true) publicReleases.push({ isMix: true });
+    if (guest?.playbackRequiresRegistration === false) publicReleases.push({ isMix: false });
     const audio = await this.prisma.audioFile.findUnique({
-      where: { id: audioFileId },
+      where: { id: audioFileId, ...(guest ? { track: { release: { OR: publicReleases } } } : {}) },
       select: { storageKey: true, normalizedStorageKey: true, mimeType: true, normalizedMimeType: true, updatedAt: true },
     });
     if (!audio) throw new NotFoundException('Audio file unavailable');

@@ -1,5 +1,6 @@
 import { cookies } from 'next/headers';
 import { getCurrentUser, getDjTrackAnalyses, getHomeReleases, getPlaylist } from '../../lib/api';
+import { getRequestSiteSettings } from '../../lib/server-site-settings';
 import type { DjTrackAnalysis } from '../../types';
 
 function withAnalyses<T extends { audioFileId?: string; audioRevision?: string }>(tracks: T[], analyses: DjTrackAnalysis[] | null) {
@@ -16,13 +17,15 @@ export async function GET(request: Request) {
   const playlistId = new URL(request.url).searchParams.get('playlist');
   const options = { headers: { 'Cache-Control': 'private, no-store' } };
   try {
-    if (!cookie || !await getCurrentUser(cookie)) {
+    const user = cookie ? await getCurrentUser(cookie) : null;
+    const userCookie = user ? cookie : undefined;
+    if (!userCookie && (playlistId || !(await getRequestSiteSettings().catch(() => null))?.allowGuestDj)) {
       return Response.json({ error: 'Войди, чтобы открыть DJ' }, { ...options, status: 401 });
     }
-    const analysisRequest = getDjTrackAnalyses(cookie).catch(() => null);
-    if (playlistId) {
+    const analysisRequest = userCookie ? getDjTrackAnalyses(userCookie).catch(() => null) : Promise.resolve(null);
+    if (playlistId && userCookie) {
       const [playlist, analyses] = await Promise.all([
-        getPlaylist(encodeURIComponent(playlistId), cookie),
+        getPlaylist(encodeURIComponent(playlistId), userCookie),
         analysisRequest,
       ]);
       const tracks = playlist.items.map(({ track }) => {
@@ -46,7 +49,7 @@ export async function GET(request: Request) {
     }
 
     const [releases, analyses] = await Promise.all([
-      getHomeReleases(undefined, cookie),
+      getHomeReleases(undefined, userCookie),
       analysisRequest,
     ]);
     const tracks = releases.flatMap(release => release.tracks.filter(track => track.audioUrl).map(track => ({

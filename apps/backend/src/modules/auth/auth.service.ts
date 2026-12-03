@@ -12,7 +12,7 @@ const scrypt = promisify(scryptCallback);
 export const SESSION_COOKIE_NAME = 'vinyl_session';
 const REGISTRATION_INVITE_REQUIRED_SETTING = 'registrationInviteRequired';
 const SITE_DESIGN_SETTING = 'siteDesign';
-const DJ_SETTING_KEYS = ['djAutoKeyLock', 'djAutoGain', 'djAutoGainStrength'] as const;
+const DJ_SETTING_KEYS = ['allowGuestDj', 'djAutoKeyLock', 'djAutoGain', 'djAutoGainStrength'] as const;
 
 function isPercent(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 100;
@@ -112,6 +112,7 @@ export class AuthService {
       playbackRequiresRegistration: playbackSetting?.value !== false,
       allowGuestMixPlayback: guestMixSetting?.value === true,
       adminTrackDownloadsEnabled,
+      allowGuestDj: dj.get('allowGuestDj') === true,
       djAutoKeyLock: dj.get('djAutoKeyLock') === true,
       djAutoGain: dj.get('djAutoGain') !== false,
       djAutoGainStrength: isPercent(djGainStrength) ? djGainStrength : 100,
@@ -163,11 +164,12 @@ export class AuthService {
 
   async getSiteSettings() {
     const settings = await this.getAuthSettings();
-    const { djAutoKeyLock, djAutoGain, djAutoGainStrength } = settings;
-    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, adminTrackDownloadsEnabled: settings.adminTrackDownloadsEnabled, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity,djAutoKeyLock,djAutoGain,djAutoGainStrength };
+    const { allowGuestDj, djAutoKeyLock, djAutoGain, djAutoGainStrength } = settings;
+    return { siteDesign: settings.siteDesign, playbackRequiresRegistration: settings.playbackRequiresRegistration, allowGuestMixPlayback: settings.allowGuestMixPlayback, adminTrackDownloadsEnabled: settings.adminTrackDownloadsEnabled, registrationInviteRequired: settings.registrationInviteRequired,shelfWaveEnabled:settings.shelfWaveEnabled,shelfSpinEnabled:settings.shelfSpinEnabled,shelfShuffleEnabled:settings.shelfShuffleEnabled,shelfShakeSensitivity:settings.shelfShakeSensitivity,allowGuestDj,djAutoKeyLock,djAutoGain,djAutoGainStrength };
   }
 
   async updateAuthSettings(input: {
+    allowGuestDj?: boolean;
     djAutoKeyLock?: boolean;
     djAutoGain?: boolean;
     djAutoGainStrength?: number;

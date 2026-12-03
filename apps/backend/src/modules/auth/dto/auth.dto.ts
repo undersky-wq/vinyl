@@ -93,6 +93,10 @@ export class TwoFactorVerifyDto {
 export class UpdateAuthSettingsDto {
   @IsOptional()
   @IsBoolean()
+  allowGuestDj?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   djAutoKeyLock?: boolean;
 
   @IsOptional()

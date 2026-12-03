@@ -26,7 +26,7 @@ for(const [id,root]of [['A',first],['B',second]]){
   const identity=root.querySelector('.deck-track-identity');
   const fileTarget=document.createElement('button');
   fileTarget.type='button';fileTarget.className='deck-file-target';fileTarget.textContent=id;
-  fileTarget.classList.toggle('is-local-preview',!!metadata.localPreview);
+  fileTarget.classList.toggle('is-local-preview',!!(metadata.localPreview||metadata.guest));
   fileTarget.setAttribute('aria-label','Открыть файл, дека '+id);
   fileTarget.setAttribute('data-site-tooltip','Двойное нажатие: открыть файл');
   const input=deck.ui('files');input.tabIndex=-1;
@@ -99,7 +99,7 @@ blendInput.addEventListener('input',updateCrossfade);
 blendInput.ondblclick=()=>{blendInput.value='50';updateCrossfade();};
 mobileLayout.addEventListener('change',updateCrossfade,{signal:localDrop.signal});
 second.after(crossfader);
-const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts,metadata.createRecordingEncoder);
+const disposeRecorder=metadata.guest?()=>{}:installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts,metadata.createRecordingEncoder);
 const phaseStrips=Object.values(decks).map(deck=>createPhaseStrip(deck,mobileLayout,gainControls[deck.id]));
 const mobileLane=document.createElement('div');
 mobileLane.className='mobile-phase-lane';

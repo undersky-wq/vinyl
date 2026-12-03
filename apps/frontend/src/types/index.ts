@@ -248,6 +248,7 @@ export type DjLoadSettings = {
 };
 
 export type AuthSettings = Partial<DjLoadSettings> & {
+  allowGuestDj?: boolean;
   adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;
@@ -262,6 +263,7 @@ export type AuthSettings = Partial<DjLoadSettings> & {
 export type SiteDesign = 'classic' | 'shelf';
 
 export type SiteSettings = Partial<DjLoadSettings> & {
+  allowGuestDj?: boolean;
   adminTrackDownloadsEnabled?: boolean;
   shelfShakeSensitivity?: number;
   shelfWaveEnabled?: boolean;

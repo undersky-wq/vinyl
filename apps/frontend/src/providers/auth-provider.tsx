@@ -9,6 +9,7 @@ type AuthContextValue = {
   user: AuthUser | null;
   setUser: (user: AuthUser | null) => void;
   canDownloadTracks: boolean;
+  allowGuestDj: boolean;
   requireAuth: (forcePrompt?: boolean) => boolean;
   requirePlayback: (isPublicMix?: boolean, isOriginal?: boolean) => boolean;
 };
@@ -21,12 +22,14 @@ export function AuthProvider({
   playbackRequiresRegistration = true,
   allowGuestMixPlayback = false,
   adminTrackDownloadsEnabled = false,
+  allowGuestDj = false,
 }: {
   children: React.ReactNode;
   initialUser: AuthUser | null;
   playbackRequiresRegistration?: boolean;
   allowGuestMixPlayback?: boolean;
   adminTrackDownloadsEnabled?: boolean;
+  allowGuestDj?: boolean;
 }) {
   const lang = getBrowserSiteLang();
   const [user, setUser] = useState<AuthUser | null>(initialUser);
@@ -37,6 +40,7 @@ export function AuthProvider({
       user,
       setUser,
       canDownloadTracks: user?.role === 'ADMIN' && adminTrackDownloadsEnabled,
+      allowGuestDj,
       requirePlayback: (isPublicMix = false, isOriginal = false) => {
         if (user || isOriginal || (isPublicMix ? allowGuestMixPlayback : !playbackRequiresRegistration)) return true;
         setIsPromptOpen(true);
@@ -51,7 +55,7 @@ export function AuthProvider({
         return false;
       },
     }),
-    [user, playbackRequiresRegistration, allowGuestMixPlayback, adminTrackDownloadsEnabled],
+    [user, playbackRequiresRegistration, allowGuestMixPlayback, adminTrackDownloadsEnabled, allowGuestDj],
   );
 
   return (

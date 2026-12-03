@@ -10,6 +10,7 @@ import {
   Query,
   Req,
   Res,
+  UnauthorizedException,
   UploadedFile,
   UseInterceptors,
   UseGuards,
@@ -20,16 +21,16 @@ import type { Request, Response } from 'express';
 import { pipeline } from 'node:stream/promises';
 import { AudioService } from './audio.service';
 import { UploadAudioBodyDto } from './dto/upload-audio.dto';
-import { AdminGuard, AuthGuard } from '../auth/auth.guards';
+import { AdminGuard } from '../auth/auth.guards';
+import { AuthService } from '../auth/auth.service';
 
 const MAX_AUDIO_UPLOAD_BYTES = 500 * 1024 * 1024;
 
 @Controller('audio')
 export class AudioController {
-  constructor(private readonly audioService: AudioService) {}
+  constructor(private readonly audioService: AudioService, private readonly authService: AuthService) {}
 
   @Get('dj-track/:audioFileId')
-  @UseGuards(AuthGuard)
   @Header('Cache-Control', 'private, no-store')
   async streamDjTrack(
     @Param('audioFileId') audioFileId: string,
@@ -37,7 +38,10 @@ export class AudioController {
     @Req() request: Request,
     @Res() response: Response,
   ) {
-    const { stream, mimeType } = await this.audioService.openDjTrack(audioFileId, revision);
+    const user = await this.authService.getUserFromRequest(request);
+    const guestSettings = user ? undefined : await this.authService.getAuthSettings();
+    if (!user && guestSettings?.allowGuestDj !== true) throw new UnauthorizedException('Authentication required');
+    const { stream, mimeType } = await this.audioService.openDjTrack(audioFileId, revision, guestSettings);
     response.setHeader('Content-Type', mimeType);
     if (request.method === 'HEAD' || response.destroyed) {
       stream.destroy();

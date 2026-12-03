@@ -48,7 +48,9 @@ const NO_SELECTED_STYLES: string[] = [];
 type DjWorkspaceProps = { lang: SiteLang; styles: [string, number][]; releaseCount: number; loadSettings: DjLoadSettings };
 
 export function DjWorkspace(props: DjWorkspaceProps) {
-  const playlist = useSearchParams().get('playlist') || undefined;
+  const { user } = useAuth();
+  const playlistId = useSearchParams().get('playlist');
+  const playlist = user ? playlistId || undefined : undefined;
   return <PaperSectionShell lang={props.lang} section="dj" djPlaylistId={playlist}>
     <DjConsole {...props} playlist={playlist} />
   </PaperSectionShell>;
@@ -160,7 +162,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
     const version = '?v=dj-key-lock-only';
-    const moduleUrl = '/dj/app.mjs?v=dj-signalsmith-default-genres';
+    const moduleUrl = '/dj/app.mjs?v=dj-guest-access';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -183,6 +185,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
       libraryElement.replaceChildren(library);
       controller.current = mountDj(root, region, {
         analysisOwner: user?.id,
+        guest: !user,
         loadSettings,
         createRecordingEncoder: () => new Worker(new URL('./recording-mp3.worker.ts', import.meta.url), { type: 'module' }),
         parseKey: parseHarmonicKey,
@@ -345,7 +348,7 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
       </div>
       <div className="vinyl-dj-library-list">
         <div className="vinyl-dj-library-host" ref={libraryHost} />
-        {menuTargets.map(({ id, playlistControl }) => createPortal(
+        {user && menuTargets.map(({ id, playlistControl }) => createPortal(
           <TrackPlaylistMenu trackId={id} lang={uiLang} portal />,
           playlistControl,
           id,

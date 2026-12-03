@@ -14,11 +14,13 @@ export default async function DjPage() {
   const lang = normalizeSiteLang(cookieStore.get('site-lang')?.value);
   const session = cookieStore.get('vinyl_session')?.value;
   const cookie = session && `vinyl_session=${session}`;
-  if (!cookie || !await getCurrentUser(cookie)) redirect('/profile?mode=login');
-  const query = new URLSearchParams({ summary: 'true', catalog: 'true' });
-  const [releases, settings] = await Promise.all([
-    getHomeReleases(query, cookie).catch(() => []),
+  const [user, settings] = await Promise.all([
+    cookie ? getCurrentUser(cookie) : null,
     getRequestSiteSettings().catch(() => null),
   ]);
+  const guestAccess = settings?.allowGuestDj === true;
+  if (!user && !guestAccess) redirect('/profile?mode=login');
+  const query = new URLSearchParams({ summary: 'true', catalog: 'true' });
+  const releases = await getHomeReleases(query, user ? cookie : undefined).catch(() => []);
   return <DjWorkspace lang={lang} styles={countCollectionStyles(releases)} releaseCount={releases.length} loadSettings={normalizeDjLoadSettings(settings)} />;
 }

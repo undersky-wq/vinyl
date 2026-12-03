@@ -35,5 +35,13 @@ async function main(){
    assert.equal((await validate(Object.assign(new UpdateAuthSettingsDto(),{djAutoGainStrength}))).length,0);
  }
  console.log('PASS: persisted DJ defaults and validation');
+ assert.equal((await service.getSiteSettings()).allowGuestDj,false);
+ await service.updateAuthSettings({allowGuestDj:true});
+ await service.updateAuthSettings({djAutoGain:false});
+ assert.equal((await service.getSiteSettings()).allowGuestDj,true);
+ await service.updateAuthSettings({allowGuestDj:false});
+ assert.equal((await service.getAuthSettings()).allowGuestDj,false);
+ assert.ok((await validate(Object.assign(new UpdateAuthSettingsDto(),{allowGuestDj:'true'}))).length);
+ console.log('PASS: guest DJ setting is opt-in, independent and boolean');
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

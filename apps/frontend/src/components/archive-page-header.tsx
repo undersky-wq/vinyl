@@ -44,7 +44,7 @@ export function ArchivePageHeader(props: ArchivePageHeaderProps) {
 }
 
 export function ArchivePageHeaderView({ lang, search, onSearchChange, onSearchSubmit, onHome, activeLayout, onLayoutChange, searchStatus, djActive, djPlaylistId, djStyles, showDj }: ArchivePageHeaderProps) {
-  const { user } = useAuth();
+  const { user, allowGuestDj } = useAuth();
   const [avatarFailed, setAvatarFailed] = useState(false);
   useEffect(() => setAvatarFailed(false), [user?.avatarStorageUrl]);
   const ru = lang === 'ru';
@@ -68,7 +68,7 @@ export function ArchivePageHeaderView({ lang, search, onSearchChange, onSearchSu
             const label = (ru ? ['Полка','Стопка','Сетка','Треки'] : ['Shelf','Stack','Grid','Tracks'])[index];
             return <button key={layout} type="button" aria-label={label} data-site-tooltip={label} aria-pressed={activeLayout === layout} onClick={() => onLayoutChange(layout)}><ArchiveLayoutIcon layout={layout}/></button>;
           })}
-          {user && (showDj || djActive) && <Link className="archive-dj-link" href={djHref} scroll={false} onNavigate={event => {
+          {(djActive || showDj && (user || allowGuestDj)) && <Link className="archive-dj-link" href={djHref} scroll={false} onNavigate={event => {
             if (djActive) event.preventDefault();
             else if (djPlaylistId) rememberPlaylistRail(djPlaylistId);
           }} aria-current={djActive ? 'page' : undefined} aria-label={ru ? 'Открыть DJ-режим' : 'Open DJ mode'} data-site-tooltip="DJ">

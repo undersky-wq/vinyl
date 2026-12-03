@@ -51,7 +51,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <AdminEditModeSync />
         <SiteTooltips />
-        <AuthProvider initialUser={currentUser} playbackRequiresRegistration={siteSettings.playbackRequiresRegistration ?? true} allowGuestMixPlayback={'allowGuestMixPlayback' in siteSettings && siteSettings.allowGuestMixPlayback === true} adminTrackDownloadsEnabled={'adminTrackDownloadsEnabled' in siteSettings && siteSettings.adminTrackDownloadsEnabled === true}>
+        <AuthProvider initialUser={currentUser} playbackRequiresRegistration={siteSettings.playbackRequiresRegistration ?? true} allowGuestMixPlayback={'allowGuestMixPlayback' in siteSettings && siteSettings.allowGuestMixPlayback === true} adminTrackDownloadsEnabled={'adminTrackDownloadsEnabled' in siteSettings && siteSettings.adminTrackDownloadsEnabled === true} allowGuestDj={'allowGuestDj' in siteSettings && siteSettings.allowGuestDj === true}>
           <FavoritesProvider initialFavoriteTrackIds={favoriteTrackIds}>
             <PlaylistsProvider>
               <PlayerProvider>

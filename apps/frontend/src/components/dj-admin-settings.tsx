@@ -1,25 +1,33 @@
 'use client';
 
-import { AudioLines, Music2 } from 'lucide-react';
+import { AudioLines, Headphones, Music2 } from 'lucide-react';
 import { useState } from 'react';
 import { updateAuthSettings } from '../lib/api';
 import { normalizeDjLoadSettings } from '../lib/dj-settings';
 import type { DjLoadSettings } from '../types';
 import { ProfileToggle } from './profile-toggle';
 
-export function DjAdminSettings({ initial, ru }: { initial?: Partial<DjLoadSettings>; ru: boolean }) {
-  const [saved, setSaved] = useState(() => normalizeDjLoadSettings(initial));
+type DjAdminOptions = DjLoadSettings & { allowGuestDj: boolean };
+function normalizeDjAdminOptions(settings?: Partial<DjAdminOptions>): DjAdminOptions {
+  return { ...normalizeDjLoadSettings(settings), allowGuestDj: settings?.allowGuestDj === true };
+}
+
+export function DjAdminSettings({ initial, ru }: { initial?: Partial<DjAdminOptions>; ru: boolean }) {
+  const [saved, setSaved] = useState(() => normalizeDjAdminOptions(initial));
   const [draft, setDraft] = useState(saved);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<'saved' | 'error' | null>(null);
-  const patch: Partial<DjLoadSettings> = {};
+  const patch: Partial<DjAdminOptions> = {};
+  if (draft.allowGuestDj !== saved.allowGuestDj) patch.allowGuestDj = draft.allowGuestDj;
   if (draft.djAutoKeyLock !== saved.djAutoKeyLock) patch.djAutoKeyLock = draft.djAutoKeyLock;
   if (draft.djAutoGain !== saved.djAutoGain) patch.djAutoGain = draft.djAutoGain;
   if (draft.djAutoGainStrength !== saved.djAutoGainStrength) patch.djAutoGainStrength = draft.djAutoGainStrength;
   const changed = Object.keys(patch).length > 0;
   const keyLockLabel = ru ? 'KEY LOCK при загрузке' : 'KEY LOCK on load';
 
-  function change(next: Partial<DjLoadSettings>) {
+  const guestLabel = ru ? 'DJ без регистрации' : 'DJ without an account';
+
+  function change(next: Partial<DjAdminOptions>) {
     setDraft(previous => ({ ...previous, ...next }));
     setResult(null);
   }
@@ -29,7 +37,7 @@ export function DjAdminSettings({ initial, ru }: { initial?: Partial<DjLoadSetti
     setBusy(true);
     setResult(null);
     try {
-      const next = normalizeDjLoadSettings(await updateAuthSettings(patch));
+      const next = normalizeDjAdminOptions(await updateAuthSettings(patch));
       setSaved(next);
       setDraft(next);
       setResult('saved');
@@ -41,6 +49,11 @@ export function DjAdminSettings({ initial, ru }: { initial?: Partial<DjLoadSetti
   }
 
   return <form onSubmit={event => { event.preventDefault(); void save(); }}>
+    <div className="admin-setting-row">
+      <Headphones size={21} aria-hidden="true" />
+      <div><strong>{guestLabel}</strong><p>{ru ? 'Гости могут открыть DJ и загрузить свои файлы. Треки сайта остаются доступны только по действующим правилам прослушивания.' : 'Guests can open DJ and load their own files. Site tracks still follow the existing playback rules.'}</p></div>
+      <ProfileToggle checked={draft.allowGuestDj} label={guestLabel} disabled={busy} onChange={() => change({ allowGuestDj: !draft.allowGuestDj })} />
+    </div>
     <div className="admin-setting-row">
       <Music2 size={21} aria-hidden="true" />
       <div><strong>{keyLockLabel}</strong><p>{ru ? 'Сохранять исходную тональность при смене темпа. На деке настройку можно изменить вручную.' : 'Preserve the original pitch when changing tempo. You can override this on the deck.'}</p></div>
