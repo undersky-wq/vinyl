@@ -19,7 +19,7 @@ function catalogAnalysis(item){
   return result?{...result,source:result.bpm?'auto':'',keyAnalyzed:true}:null;
 }
 
-export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,onWindowTracks,saveOrder,refreshTrack}){
+export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterByKeys,sortByMetadata,onKeyValues,onVisibleTracks,onWindowTracks,saveOrder,refreshTrack,beforeLocalPicker}){
   const rows=root.querySelector('#library-tracks');
   const library=rows.closest('.vinyl-dj-library');
   const content=document.createElement('div');
@@ -30,6 +30,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   const analysisControls=root.querySelector('#library-analysis');
   const analyzeButton=root.querySelector('#library-analyze');
   const analysisStatus=root.querySelector('#library-analysis-status');
+  const importControls=library.querySelector('.vinyl-dj-library-import');
   const tracks=[];
   const localTracks=[];
   let nextLocalId=0;
@@ -53,6 +54,9 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   const trackIdsByFile=new WeakMap();
   const deckListeners=new AbortController();
   const waveTargets=Object.values(decks).map(deck=>[deck,deck.ui('wave').parentElement]);
+  analyzeButton.after(importControls);
+  analysisControls.hidden=false;
+  analyzeButton.hidden=true;
 
   function gridKey(item){
     if(!analysisOwner||!item.id)return undefined;
@@ -199,6 +203,12 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
       }
     }finally{reader.releaseLock();}
   }
+  function setAnalyzing(active){
+    const label=active?'Остановить анализ':'Анализировать библиотеку';
+    analyzeButton.toggleAttribute('data-analyzing',active);
+    analyzeButton.setAttribute('aria-label',label);
+    analyzeButton.setAttribute('data-site-tooltip',label);
+  }
   async function analyzeLibrary(){
     if(batch){batch.abort();return;}
     const pending=tracks.filter(track=>!track.analysis||
@@ -206,7 +216,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     if(!pending.length){analysisStatus.textContent='Анализ библиотеки уже готов.';return;}
     const request=batch=new AbortController();
     const {signal}=request;
-    analyzeButton.textContent='Остановить анализ';
+    setAnalyzing(true);
     let completed=0,failed=0;
     const report=message=>{
       if(batch!==request)return;
@@ -242,7 +252,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     }finally{
       if(batch===request){
         if(!disposed){
-          analyzeButton.textContent='Анализировать библиотеку';
+          setAnalyzing(false);
           report(signal.aborted?'Анализ остановлен':'Анализ завершён');
         }
         batch=null;
@@ -451,7 +461,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     content.style.height=visible.length*trackRowHeight+'px';
     renderWindow(true);
     empty.hidden=visible.length>0;
-    analysisControls.hidden=!tracks.length;
+    analyzeButton.hidden=!tracks.length;
     onVisibleTracks({
       tracks:visible.map(({item})=>({id:item.id,artist:item.artist,title:item.title,cover:item.cover||''})),
       positions:visible.map((_,index)=>index*trackRowHeight),
@@ -501,7 +511,7 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     saving=false;
     batch?.abort();
     batch=null;
-    analyzeButton.textContent='Анализировать библиотеку';
+    setAnalyzing(false);
     analysisStatus.textContent='';
     if(savingEnabled!==undefined)canSaveAnalysis=savingEnabled;
     endDrag();
@@ -548,8 +558,11 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     for(const track of added)localTagQueue=localTagQueue.then(()=>readTags(track));
     notice('Добавлено файлов: '+added.length);
   }
-  const localPicker=library.querySelector('#library-local-files');
-  library.querySelector('#library-local-add').onclick=()=>localPicker.click();
+  const localPicker=importControls.querySelector('#library-local-files');
+  importControls.querySelector('#library-local-add').onclick=()=>{
+    beforeLocalPicker?.();
+    localPicker.click();
+  };
   localPicker.onchange=()=>{
     if(localPicker.files.length)addLocalFiles(localPicker.files);
     localPicker.value='';

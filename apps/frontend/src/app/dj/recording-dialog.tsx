@@ -21,7 +21,7 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
   id: string;
   lang: SiteLang;
   open: boolean;
-  owner: string;
+  owner?: string;
   canPublish: boolean;
   artistName: string;
   draft?: RecordingDraft;
@@ -68,7 +68,7 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
   }
 
   async function saveDraft() {
-    if (busy || editingCover) return;
+    if (!owner || busy || editingCover) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -83,7 +83,7 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canPublish || busy || editingCover || releaseId) return;
+    if (!owner || !canPublish || busy || editingCover || releaseId) return;
     const artistValue = artist.trim(), titleValue = title.trim();
     if (!artistValue || !titleValue) return;
     const form = new FormData();
@@ -124,7 +124,8 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
       <RecordingPreview key={url} src={url} lang={lang} />
       <a className="dj-recording-download" href={url} download={file.name}><Download size={17} aria-hidden="true" />{ru ? 'Скачать запись' : 'Download recording'}</a>
     </div>}
-    {!releaseId && <form onSubmit={publish} aria-busy={busy} onChange={() => setNotice(null)}>
+    {!owner && <p>{ru ? 'Скачайте MP3, чтобы сохранить запись. Она не отправляется на сайт.' : 'Download the MP3 to keep your recording. It is not uploaded to the site.'}</p>}
+    {owner && !releaseId && <form onSubmit={publish} aria-busy={busy} onChange={() => setNotice(null)}>
       <label>{ru ? 'Исполнитель' : 'Artist'}<input required maxLength={200} value={artist} disabled={busy} onChange={event => setArtist(event.target.value)} /></label>
       <label>{ru ? 'Название микса' : 'Mix title'}<input required maxLength={200} value={title} disabled={busy} onChange={event => setTitle(event.target.value)} /></label>
       <div className="dj-recording-cover-field">
@@ -147,7 +148,7 @@ export function RecordingDialog({ file, id, lang, open, owner, canPublish, artis
         : (ru ? 'Загружаем запись…' : 'Uploading recording…') + (progress === null ? '' : ' ' + progress + '%')}</p>}
       {error && <p role="alert">{messages[error][lang]}</p>}
     </form>}
-    {releaseId && <p role="status"><Link href={'/mixes?focusRelease=' + encodeURIComponent(releaseId)}>{ru ? 'Открыть опубликованный микс' : 'Open published mix'}</Link></p>}
+    {owner && releaseId && <p role="status"><Link href={'/mixes?focusRelease=' + encodeURIComponent(releaseId)}>{ru ? 'Открыть опубликованный микс' : 'Open published mix'}</Link></p>}
     {notice && <p role="status">{messages[notice][lang]}</p>}
   </dialog>;
 }

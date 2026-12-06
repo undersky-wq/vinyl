@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import { Headphones } from 'lucide-react';
 import { useContext, useEffect, useLayoutEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import type { SiteLang } from '../lib/language';
@@ -72,7 +71,7 @@ export function ArchivePageHeaderView({ lang, search, onSearchChange, onSearchSu
             if (djActive) event.preventDefault();
             else if (djPlaylistId) rememberPlaylistRail(djPlaylistId);
           }} aria-current={djActive ? 'page' : undefined} aria-label={ru ? 'Открыть DJ-режим' : 'Open DJ mode'} data-site-tooltip="DJ">
-            <Headphones size={22} aria-hidden="true" />
+            <ArchiveLayoutIcon layout="dj" />
           </Link>}
         </nav>
       </div>

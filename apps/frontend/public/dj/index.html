@@ -75,11 +75,16 @@
   <link rel="stylesheet" href="/dj/library.css">
   <h2 id="library-heading" hidden>Библиотека</h2>
   <div class="dj-library-analysis" id="library-analysis" hidden>
-    <button type="button" id="library-analyze">Анализировать библиотеку</button>
+    <button type="button" id="library-analyze" aria-label="Анализировать библиотеку" data-site-tooltip="Анализировать библиотеку">
+      <svg class="dj-analysis-wave" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4m4-7v10m5-14v18m5-15v12m4-8v4"/></svg>
+      <svg class="dj-analysis-stop" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+    </button>
     <span id="library-analysis-status" role="status" aria-live="polite"></span>
   </div>
   <div class="vinyl-dj-library-import">
-    <button id="library-local-add" type="button" aria-label="Добавить файлы с компьютера" title="Добавить файлы с компьютера">+ <span>Файлы</span></button>
+    <button id="library-local-add" type="button" aria-label="Добавить файлы с компьютера" data-site-tooltip="Добавить файлы с компьютера">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6m-3-3h6"/></svg>
+    </button>
     <input id="library-local-files" type="file" accept="audio/*,.mp3,.wav,.ogg,.opus,.m4a,.aac,.flac,.aif,.aiff" multiple hidden>
   </div>
   <p id="library-empty" role="status">Загружаем коллекцию…</p>

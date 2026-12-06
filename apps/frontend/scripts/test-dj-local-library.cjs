@@ -23,7 +23,7 @@ function taggedMp3() {
 async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
     const errors = [];
     const writes = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -40,11 +40,20 @@ async function main() {
       return route.fulfill({ status: 404 });
     });
     await page.goto('http://dj.test/');
+    await page.addStyleTag({ path: path.join(__dirname, '../src/components/paper-sections.css') });
+    await page.addStyleTag({ path: path.join(__dirname, '../src/components/playlist-track-sort.css') });
+    await page.addStyleTag({ path: path.join(__dirname, '../src/app/dj/workspace.css') });
     await page.evaluate(async html => {
       const { connectLibrary } = await import('/library.mjs');
       const root = document.querySelector('#fixture');
+      root.className = 'paper-section-page paper-section-page--dj vinyl-dj-library-region';
       const library = new DOMParser().parseFromString(html, 'text/html').querySelector('.vinyl-dj-library');
       root.append(library);
+      const filters = document.createElement('div');
+      filters.className = 'vinyl-dj-library-filters';
+      filters.innerHTML = '<div class="paper-playlist-sort"><div class="paper-playlist-sort-leading"></div><button class="paper-playlist-sort-column" data-sort-field="bpm">B</button><button class="paper-playlist-sort-column" data-sort-field="key">K</button><span class="paper-playlist-sort-actions"></span><div class="paper-playlist-sort-duration"><div class="harmonic-filter"><button>C</button></div></div></div>';
+      filters.querySelector('.paper-playlist-sort-leading').append(library.querySelector('#library-analysis'));
+      root.prepend(filters);
       const deck = {
         id: 'A', root: document.createElement('div'), audio: new EventTarget(),
         currentFile() { return this.file; },
@@ -64,17 +73,38 @@ async function main() {
         filterByKeys: items => items,
         sortByMetadata: items => items,
         onKeyValues() {}, onVisibleTracks() {},
+        beforeLocalPicker() { window.pickerPrepared = true; },
         onWindowTracks(items) { window.menuTrackIds = items.map(item => item.id); },
       });
       window.siteTrack = { id: 'site-track', title: 'Site track' };
       window.library.showCatalog([window.siteTrack], true, 'playlist');
       window.library.filterStyles(null);
     }, template);
+    await page.locator('#library-analysis #library-local-add').waitFor();
+    async function checkToolbar() {
+      const box = selector => page.locator(selector).first().boundingBox();
+      const center = bounds => bounds.x + bounds.width / 2;
+      const analyze = await box('#library-analyze');
+      const add = await box('#library-local-add');
+      assert.ok(analyze.x < add.x && Math.abs(analyze.y - add.y) < 1);
+      for (const [filter, column] of [
+        ['[data-sort-field=bpm]', '.playlist-track__bpm'],
+        ['[data-sort-field=key]', '.playlist-track__key'],
+        ['.paper-playlist-sort-duration button', '.playlist-track__time'],
+      ]) {
+        const control = await box(filter);
+        assert.ok(add.x < control.x && Math.abs(analyze.y - control.y) < 1, filter);
+        assert.ok(Math.abs(center(control) - center(await box(column))) < 1, filter);
+      }
+    }
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#library-local-add').click();
-    await (await chooser).setFiles({ name: 'Local song.mp3', mimeType: 'audio/mpeg', buffer: taggedMp3() });
+    await page.locator('#library-local-add').tap();
+    const fileChooser = await chooser;
+    assert.equal(await page.evaluate(() => window.pickerPrepared), true);
+    await fileChooser.setFiles({ name: 'Local song.mp3', mimeType: 'audio/mpeg', buffer: taggedMp3() });
     const track = page.locator('.playlist-track').filter({ hasText: 'Tagged song' });
     await track.waitFor();
+    await checkToolbar();
     assert.equal(await track.count(), 1);
     assert.equal(await track.locator('.playlist-track__artist').textContent(), 'Артист');
     const cover = await track.locator('img').getAttribute('src');
@@ -103,6 +133,10 @@ async function main() {
     assert.deepEqual(await page.evaluate(() => window.menuTrackIds), ['site-track']);
     await page.evaluate(() => window.library.search('артист'));
     assert.deepEqual(await page.locator('.playlist-track__name').allTextContents(), ['Tagged song']);
+    for (const width of [320, 844, 1200]) {
+      await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
+      await checkToolbar();
+    }
     await page.evaluate(() => window.library.dispose());
     assert.equal(await page.evaluate(async url => fetch(url).then(()=>false,()=>true), cover), true);
     assert.deepEqual(writes, []);

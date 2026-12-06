@@ -1,8 +1,8 @@
 import {channelStrip} from './mixer.mjs?v=standard-eq';
-import {createDeck} from './deck.mjs?v=key-lock-only';
+import {createDeck} from './deck.mjs?v=local-picker';
 import {PhaseSync} from './phase-sync.mjs?v=loop-key-lock';
 import {createPhaseStrip, updatePhaseStrips} from './phase-strip.mjs?v=key-lock-only';
-import {connectLibrary} from './library.mjs?v=local-library-tags';
+import {connectLibrary} from './library.mjs?v=toolbar-icons';
 import {installDjLanguage} from './language.mjs?v=local-library-files';
 import {installDjPopups} from './popups.mjs?v=grid-buttons';
 import {installDjRecorder} from './recorder.mjs?v=standard-eq';
@@ -99,7 +99,7 @@ blendInput.addEventListener('input',updateCrossfade);
 blendInput.ondblclick=()=>{blendInput.value='50';updateCrossfade();};
 mobileLayout.addEventListener('change',updateCrossfade,{signal:localDrop.signal});
 second.after(crossfader);
-const disposeRecorder=metadata.guest?()=>{}:installDjRecorder(mixer,metadata.onRecording,notice,metadata.onRecordingDrafts,metadata.createRecordingEncoder);
+const disposeRecorder=installDjRecorder(mixer,metadata.onRecording,notice,metadata.analysisOwner?metadata.onRecordingDrafts:undefined,metadata.createRecordingEncoder);
 const phaseStrips=Object.values(decks).map(deck=>createPhaseStrip(deck,mobileLayout,gainControls[deck.id]));
 const mobileLane=document.createElement('div');
 mobileLane.className='mobile-phase-lane';
@@ -147,6 +147,7 @@ const theme=new MutationObserver(repaint);
 theme.observe(document.documentElement,{attributes:true,attributeFilter:['data-shelf-theme']});
 const library=connectLibrary(libraryRoot,decks,notice,{
   ...metadata,
+  beforeLocalPicker:()=>Object.values(decks).forEach(deck=>deck.settleFilePicker()),
   refreshTrack:async (trackId,playlist,signal)=>{
     const data=await requestCatalog(playlist,signal);
     return data.tracks.find(track=>track.id===trackId);

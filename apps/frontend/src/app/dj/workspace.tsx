@@ -161,8 +161,8 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     const abort = new AbortController();
     const signal = abort.signal;
     const files = ['/dj/index.html', '/dj/console.css', '/dj/vinyl.css'];
-    const version = '?v=dj-local-library-files';
-    const moduleUrl = '/dj/app.mjs?v=dj-local-library-tags';
+    const version = '?v=dj-toolbar-icons';
+    const moduleUrl = '/dj/app.mjs?v=dj-toolbar-icons';
     async function load(region: HTMLDivElement, libraryElement: HTMLDivElement, analysisElement: HTMLDivElement) {
       const [markup, consoleCss, themeCss] = await Promise.all(files.map(async file => {
         const response = await fetch(file + version, { signal });
@@ -291,8 +291,8 @@ function DjConsole({ lang, playlist, styles, releaseCount, loadSettings }: DjWor
     })}
   </>;
   return <div className="vinyl-dj-workspace">
-    {recording && user && <RecordingDialog key={`${user.id}:${recording.id}:${recording.draft?.savedAt ?? ''}`} {...recording} lang={uiLang} open={recordingOpen}
-      owner={user.id} artistName={user.displayName ?? ''} canPublish={user.role === 'ADMIN'}
+    {recording && <RecordingDialog key={`${user?.id ?? 'guest'}:${recording.id}:${recording.draft?.savedAt ?? ''}`} {...recording} lang={uiLang} open={recordingOpen}
+      owner={user?.id} artistName={user?.displayName ?? ''} canPublish={user?.role === 'ADMIN'}
       onClose={() => setRecordingOpen(false)} />}
     {draftsOpen && user && <RecordingDraftsDialog key={user.id} owner={user.id} lang={uiLang}
       onClose={() => setDraftsOpen(false)}

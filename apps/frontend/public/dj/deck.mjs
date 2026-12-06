@@ -473,12 +473,12 @@ function throwWave(position,velocity){
   };
   throwFrame=requestAnimationFrame(tick);
 }
-function finishHold(event,cancelled=false){
+function finishHold(event,cancelled=false,restorePlayback=false){
   const active=hold.active;if(!active||event.pointerId!==active.pointerId)return;
   const now=performance.now();
   if(!cancelled)hold.move(event.pointerId,event.clientX,now);
   const ended=hold.finish(event.pointerId,event.clientX,now,cancelled);
-  const resume=state.resumeAfterHold&&!cancelled;
+  const resume=state.resumeAfterHold&&(!cancelled||restorePlayback);
   const wave=$('wave');if(wave.hasPointerCapture(event.pointerId))wave.releasePointerCapture(event.pointerId);
   cancelAnimationFrame(state.scrubFrame);state.scrubFrame=0;
   if(ended.click&&!active.regrab){
@@ -514,6 +514,11 @@ function startHold(){
 function cancelHold(){
   if(hold.active)finishHold({pointerId:hold.active.pointerId,clientX:hold.active.x},true);
   else if(throwFrame)endHold(false);
+}
+function settleFilePicker(){
+  clearNudge();
+  if(hold.active)finishHold({pointerId:hold.active.pointerId,clientX:hold.active.x},true,true);
+  else if(throwFrame)endHold(state.resumeAfterHold);
 }
 $('wave').onpointerdown=e=>{
   if(e.button!==0||!state.peaks||hold.active)return;
@@ -644,7 +649,7 @@ tapButton.onclick=event=>{
 };
 bindNudge($('nudge-down'),-.08);bindNudge($('nudge-up'),.08);
 setVolume(.7);setRate(1);setBpm(null,'');renderLoop();drawWave();
-return {id,root,audio,loadFile,loadLocalFiles,currentFile,seekTo,loopLengths,setLoopBeats,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setManualRate,setVolume,drawWave,setGestureNudge,clearNudge,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
+return {id,root,audio,loadFile,loadLocalFiles,currentFile,seekTo,loopLengths,setLoopBeats,bindSync:engine=>{syncEngine=engine;},ui:$,play,pause,toggle,syncTo,prepareSync,syncAudioUI,isHolding:()=>state.holding,isNudging:()=>!!(state.manualNudge||state.gestureNudge||state.nudge),setRate,setManualRate,setVolume,drawWave,setGestureNudge,clearNudge,settleFilePicker,tick,getValues:()=>({rate:state.baseRate,volume:audio.volume}),
 getVisualState:(clock=state.context?.currentTime??0)=>({id,loading:!!activeLoad,trackKey:state.trackKey,musicalKey:state.musicalKey,title:state.index<0?'Трек не загружен':$('track-title').textContent,duration:Number.isFinite(audio.duration)?audio.duration:0,time:audio.positionAt(clock),paused:audio.paused,rate:audio.playbackRate,bpm:effectiveBpm(state.bpm,state.baseRate,state.nudge),estimated:state.bpmSource==='auto',originalBpm:state.bpm,offset:state.offset,zoom:state.zoom,loop:state.loop,revision:state.loadID+':'+(state.peaks?.length||0),peaks:state.peaks}),
 dispose(){activeLoad?.abort();activeLoad=null;++state.loadID;state.index=-1;resetTapTempo();cancelHold();cancelAnimationFrame(state.scrubFrame);window.removeEventListener('pointerup',released);window.removeEventListener('blur',cancelHold);document.removeEventListener('visibilitychange',hidden);unsubscribeAnalysis();clearNudge();audio.dispose();audio.pause();if(state.objectURL)URL.revokeObjectURL(state.objectURL);}};
 }
