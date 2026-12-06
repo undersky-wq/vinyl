@@ -32,7 +32,7 @@ async function main() {
     await page.route('http://dj.test/**', async route => {
       const request = route.request();
       const url = new URL(request.url());
-      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<div id="fixture"></div>' });
+      if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<html data-visual-variant="shelf"><body><div id="fixture"></div></body></html>' });
       if (/^\/[\w-]+\.mjs$/.test(url.pathname)) {
         return route.fulfill({ path: path.join(dir, path.basename(url.pathname)), contentType: 'text/javascript' });
       }
@@ -40,6 +40,8 @@ async function main() {
       return route.fulfill({ status: 404 });
     });
     await page.goto('http://dj.test/');
+    await page.addStyleTag({ content: '* { box-sizing: border-box; }' });
+    await page.addStyleTag({ path: path.join(__dirname, '../src/components/shelf-typography.css') });
     await page.addStyleTag({ path: path.join(__dirname, '../src/components/paper-sections.css') });
     await page.addStyleTag({ path: path.join(__dirname, '../src/components/playlist-track-sort.css') });
     await page.addStyleTag({ path: path.join(__dirname, '../src/app/dj/workspace.css') });
@@ -130,6 +132,9 @@ async function main() {
       }
     });
     assert.deepEqual(await page.locator('.playlist-track__name').allTextContents(), ['Dropped', 'Tagged song', 'Site track']);
+    assert.equal((await track.boundingBox()).height, 44);
+    assert.equal(await track.evaluate(node => node.style.top), '44px');
+    assert.equal(await track.locator('.playlist-track__title').evaluate(node => getComputedStyle(node).lineHeight), '15px');
     assert.deepEqual(await page.evaluate(() => window.menuTrackIds), ['site-track']);
     await page.evaluate(() => window.library.search('артист'));
     assert.deepEqual(await page.locator('.playlist-track__name').allTextContents(), ['Tagged song']);
@@ -137,6 +142,8 @@ async function main() {
       await page.setViewportSize({ width, height: width === 844 ? 390 : 844 });
       await checkToolbar();
     }
+    await page.waitForFunction(() => document.querySelector('.vinyl-dj-library-rows').style.height === '52px');
+    assert.equal((await track.boundingBox()).height, 52);
     await page.evaluate(() => window.library.dispose());
     assert.equal(await page.evaluate(async url => fetch(url).then(()=>false,()=>true), cover), true);
     assert.deepEqual(writes, []);

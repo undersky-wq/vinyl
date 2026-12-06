@@ -3,7 +3,6 @@ import {analyses,analyzeDecoded,MAX_ANALYSIS_BYTES,readCatalogAnalysis,saveCatal
 import {deckAudioContext} from './audio-context.mjs?v=standard-eq';
 import {readLocalTrackTags} from './local-track-tags.mjs?v=id3';
 
-const trackRowHeight=52;
 const trackOverscan=5;
 const shortListLimit=40;
 
@@ -24,7 +23,8 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
   const library=rows.closest('.vinyl-dj-library');
   const content=document.createElement('div');
   content.className='vinyl-dj-library-rows';
-  rows.style.setProperty('--dj-track-row-height',trackRowHeight+'px');
+  const readRowHeight=()=>Number.parseFloat(getComputedStyle(rows).getPropertyValue('--dj-track-row-height'))||52;
+  let trackRowHeight=readRowHeight();
   rows.append(content);
   const empty=root.querySelector('#library-empty');
   const analysisControls=root.querySelector('#library-analysis');
@@ -582,8 +582,19 @@ export function connectLibrary(root,decks,notice,{analysisOwner,parseKey,filterB
     event.preventDefault();
     addLocalFiles(event.dataTransfer.files);
   },{signal:deckListeners.signal});
-  const resizeRows=new ResizeObserver(scheduleRows);
+  function resizeLibrary(){
+    const height=readRowHeight();
+    if(height===trackRowHeight){scheduleRows();return;}
+    const anchor=rows.scrollTop/trackRowHeight;
+    trackRowHeight=height;
+    refreshList();
+    rows.scrollTop=anchor*height;
+    scheduleRows();
+  }
+  const resizeRows=new ResizeObserver(resizeLibrary);
   resizeRows.observe(rows);
+  const compactLayout=matchMedia('(max-width: 700px), (orientation: landscape) and (max-height: 550px) and (pointer: coarse)');
+  compactLayout.addEventListener('change',resizeLibrary,{signal:deckListeners.signal});
   rows.addEventListener('scroll',scheduleRows,{passive:true,signal:deckListeners.signal});
   for(const [deck,wave] of waveTargets){
     wave.ondragover=event=>{
